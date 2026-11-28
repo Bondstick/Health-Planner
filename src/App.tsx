@@ -125,6 +125,10 @@ function greeting(): string {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
+function badgeClass(s: string) {
+  return s === "In range" ? "ok" : s === "Near edge" ? "watch" : "out";
+}
+
 function Home({
   results,
   name,
@@ -138,9 +142,12 @@ function Home({
   onGoAdd: () => void;
   onGoDemo: () => void;
 }) {
+  const [query, setQuery] = useState("");
+
   if (results.length === 0) {
     return (
       <section>
+        <p className="greeting">{greeting()}{name ? `, ${name}` : ""}</p>
         <h1>Your health numbers</h1>
         <div className="card">
           <p>No results yet.</p>
@@ -154,12 +161,51 @@ function Home({
   }
 
   const flags = radarFlags(results);
+  const reports = new Set(results.map((r) => r.reportDate + r.clinicName)).size;
+  const years = new Set(results.map((r) => r.reportDate.slice(0, 4))).size;
+  const shown = MARKERS.filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <section>
-      <p className="greeting">{greeting()}{name ? `, ${name}` : ""}</p>
-      <h1>Your health numbers</h1>
-      <p className="muted">{name ? `${name}'s` : "Your"} results from {new Set(results.map((r) => r.clinicName)).size} clinics</p>
+      <p className="greeting">{greeting()}</p>
+      <h1>{name || "Your results"}</h1>
+
+      <input
+        className="search"
+        placeholder="Search markers"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search markers"
+      />
+
+      <div className="synced">
+        <strong>All {reports} reports unified.</strong>
+        <span>{years} years of data synced.</span>
+      </div>
+
+      <h2 className="section-title">Key metrics</h2>
+      <div className="metric-grid">
+        {shown.map((m) => {
+          const h = historyFor(results, m.name);
+          if (h.length === 0) return null;
+          const last = h[h.length - 1];
+          const first = h[0];
+          const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
+          const dir = last.value > first.value ? "Rising" : last.value < first.value ? "Falling" : "Stable";
+          return (
+            <button key={m.name} className="metric-card" onClick={() => onOpen(m.name)}>
+              <span className="metric-name">{m.name}</span>
+              <span className={`metric-value ${badgeClass(s)}`}>
+                {last.value} <small>{m.unit}</small>
+              </span>
+              <span className="metric-trend">
+                {dir === "Stable" ? "Stable" : `${dir} since ${first.reportDate.slice(0, 4)}`}
+              </span>
+              <RangeBar value={last.value} low={m.referenceLow} high={m.referenceHigh} tone={badgeClass(s)} />
+            </button>
+          );
+        })}
+      </div>
 
       {flags.length > 0 && (
         <div className="card watch">
@@ -172,37 +218,53 @@ function Home({
         </div>
       )}
 
-      {MARKERS.map((m) => {
-        const last = latest(results, m.name);
-        if (!last) return null;
-        const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
-        const arrow = trendArrow(historyFor(results, m.name));
-        return (
-          <button key={m.name} className="marker-row" onClick={() => onOpen(m.name)}>
-            <span>
-              <strong>{m.name}</strong>
-              <small>{last.reportDate}</small>
-            </span>
-            <span className="right">
-              <strong>
-                {last.value} {m.unit} {arrow === "up" ? "↗" : arrow === "down" ? "↘" : "→"}
-              </strong>
-              <span className={`badge ${badgeClass(s)}`}>{s}</span>
-            </span>
-          </button>
-        );
-      })}
+      <h2 className="section-title">Timeline</h2>
+      <TimelineList results={results} />
 
-      <p className="note">Placeholder optimal ranges. Verify against your lab's report and a clinical source before real use.</p>
+      <p className="note">Optimal ranges are placeholders. Verify against your lab's report and a clinical source before real use.</p>
     </section>
   );
 }
 
-function badgeClass(s: string) {
-  return s === "In range" ? "ok" : s === "Near edge" ? "watch" : "out";
+function RangeBar({ value, low, high, tone }: { value: number; low: number; high: number; tone: string }) {
+  const lo = Math.min(low, value);
+  const hi = Math.max(high, value);
+  const span = hi - lo || 1;
+  const pct = (x: number) => ((x - lo) / span) * 100;
+  return (
+    <span className="range-bar" aria-hidden="true">
+      <span className="range-normal" style={{ left: `${pct(low)}%`, width: `${pct(high) - pct(low)}%` }} />
+      <span className={`range-dot ${tone}`} style={{ left: `${pct(value)}%` }} />
+    </span>
+  );
+}
+
+function TimelineList({ results }: { results: Result[] }) {
+  const groups = new Map<string, { date: string; clinic: string; count: number }>();
+  results.forEach((r) => {
+    const key = r.reportDate + "|" + r.clinicName;
+    const g = groups.get(key) ?? { date: r.reportDate, clinic: r.clinicName, count: 0 };
+    g.count += 1;
+    groups.set(key, g);
+  });
+  const rows = [...groups.values()].sort((a, b) => b.date.localeCompare(a.date));
+  return (
+    <div className="card">
+      {rows.map((g) => (
+        <div className="timeline-row" key={g.date + g.clinic}>
+          <span>
+            <strong>{g.date}</strong>
+            <small>{g.clinic}</small>
+          </span>
+          <span className="muted">{g.count} markers</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function MarkerDetail({ name, results, onBack }: { name: string; results: Result[]; onBack: () => void }) {
+  const [view, setView] = useState<"graph" | "table" | "explain">("graph");
   const m = findMarker(name);
   const history = historyFor(results, name);
   const last = latest(results, name);
@@ -218,51 +280,72 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
   }
 
   const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
+  const tabs: { id: "graph" | "table" | "explain"; label: string }[] = [
+    { id: "graph", label: "Graph" },
+    { id: "table", label: "Table" },
+    { id: "explain", label: "Explanation" },
+  ];
 
   return (
     <section>
       <button className="link" onClick={onBack}>← Back</button>
       <h1>{m.name}</h1>
-      <p className="muted">Latest: {last.value} {m.unit} on {last.reportDate}</p>
+      <p className="muted">{last.value} {m.unit} · {last.reportDate}</p>
 
-      <div className="card">
-        <div className="row">
-          <span className={`badge ${badgeClass(s)}`}>{s}</span>
-          <span className="badge neutral">{optimalLabel(last.value, m)}</span>
+      <div className="tabs" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? "tab active" : "tab"} onClick={() => setView(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="row">
+        <span className={`badge ${badgeClass(s)}`}>Lab: {s}</span>
+        <span className="badge neutral">{optimalLabel(last.value, m)}</span>
+      </div>
+
+      {view === "graph" && (
+        <div className="card">
+          <Chart history={history} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
+          <p className="note">Shaded: lab normal range (darker band: optimal placeholder).</p>
         </div>
-        <Chart history={history} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
-      </div>
+      )}
 
-      <div className="card">
-        <h2>What this means</h2>
-        <p>{explain(results, m)}</p>
-        <p className="disclaimer">{DISCLAIMER}</p>
-      </div>
+      {view === "table" && (
+        <div className="card">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Value</th><th>Clinic</th></tr>
+            </thead>
+            <tbody>
+              {[...history].reverse().map((h) => (
+                <tr key={h.reportDate + h.clinicName}>
+                  <td>{h.reportDate}</td>
+                  <td>{h.value} {m.unit}</td>
+                  <td>{h.clinicName}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-      <div className="card">
-        <h2>Questions for your doctor</h2>
-        <ol>
-          {questions.map((q) => <li key={q}>{q}</li>)}
-        </ol>
-      </div>
-
-      <div className="card">
-        <h2>History</h2>
-        <table>
-          <thead>
-            <tr><th>Date</th><th>Value</th><th>Clinic</th></tr>
-          </thead>
-          <tbody>
-            {history.map((h) => (
-              <tr key={h.reportDate + h.clinicName}>
-                <td>{h.reportDate}</td>
-                <td>{h.value} {m.unit}</td>
-                <td>{h.clinicName}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {view === "explain" && (
+        <>
+          <div className="card">
+            <h2>What this means</h2>
+            <p>{explain(results, m)}</p>
+            <p className="disclaimer">{DISCLAIMER}</p>
+          </div>
+          <div className="card">
+            <h2>Questions for your doctor</h2>
+            <ol>
+              {questions.map((q) => <li key={q}>{q}</li>)}
+            </ol>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -283,25 +366,37 @@ function Chart({
   unit: string;
 }) {
   const W = 340;
-  const H = 180;
-  const P = 24;
+  const H = 200;
+  const P = 28;
   const values = history.map((h) => h.value);
   const yMin = Math.min(low, ...values, optLow) * 0.95;
   const yMax = Math.max(high, ...values, optHigh) * 1.05;
   const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, history.length - 1);
   const y = (v: number) => H - P - ((v - yMin) / (yMax - yMin)) * (H - 2 * P);
   const points = history.map((h, i) => `${x(i)},${y(h.value)}`).join(" ");
+  const years = [...new Set(history.map((h) => h.reportDate.slice(0, 4)))];
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Trend chart in ${unit}`}>
       <rect x={P} y={y(high)} width={W - 2 * P} height={Math.max(0, y(low) - y(high))} className="ref-band" />
       <rect x={P} y={y(optHigh)} width={W - 2 * P} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
       <polyline points={points} className="line" fill="none" />
-      {history.map((h, i) => (
-        <circle key={h.reportDate + h.clinicName} cx={x(i)} cy={y(h.value)} r={3.5} className="dot" />
-      ))}
-      <text x={P} y={H - 4} className="axis">{history[0]?.reportDate.slice(0, 4)}</text>
-      <text x={W - P} y={H - 4} textAnchor="end" className="axis">{history[history.length - 1]?.reportDate.slice(0, 4)}</text>
+      {history.map((h, i) => {
+        const s = statusOf(h.value, low, high);
+        const cls = s === "In range" ? "dot ok" : s === "Near edge" ? "dot watch" : "dot out";
+        return <circle key={h.reportDate + h.clinicName} cx={x(i)} cy={y(h.value)} r={4} className={cls} />;
+      })}
+      {history.length > 0 && (
+        <text x={x(history.length - 1)} y={y(values[values.length - 1]) - 9} textAnchor="middle" className="point-label">
+          {values[values.length - 1]}
+        </text>
+      )}
+      {years.map((yr) => {
+        const idx = history.findIndex((h) => h.reportDate.startsWith(yr));
+        return (
+          <text key={yr} x={x(idx)} y={H - 6} textAnchor="middle" className="axis">{yr}</text>
+        );
+      })}
     </svg>
   );
 }
