@@ -481,10 +481,10 @@ function Chart({
 }) {
   // Fixed drawing area; the SVG scales to the card's full width.
   const W = 340;
-  const H = 340;
+  const H = 352;
   const PX = 18; // left/right inset inside the frame
   const TOP = 26; // room for value labels above the top dot
-  const BOT = 30; // room for year labels below the frame
+  const BOT = 44; // room for year and clinic labels below the frame
   const values = history.map((h) => h.value);
   const yMin = Math.min(low, ...values, optLow) * 0.9;
   const yMax = Math.max(high, ...values, optHigh) * 1.05;
@@ -521,9 +521,14 @@ function Chart({
       ))}
       {history.map((h, i) => {
         return (
-          <text key={"y" + h.reportDate} x={x(i)} y={H - 10} textAnchor="middle" className="axis">
-            {h.reportDate.slice(0, 4)}
-          </text>
+          <g key={"y" + h.reportDate}>
+            <text x={x(i)} y={H - 24} textAnchor="middle" className="axis">
+              {h.reportDate.slice(0, 4)}
+            </text>
+            <text x={x(i)} y={H - 8} textAnchor="middle" className="axis-source">
+              {h.clinicName}
+            </text>
+          </g>
         );
       })}
     </svg>
