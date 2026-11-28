@@ -704,6 +704,7 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
       <h1>Add results</h1>
       <ReportImport onSave={onSave} />
       <div className="card">
+        <h2>Enter results by hand</h2>
         <label>Report date
           <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
         </label>
