@@ -190,8 +190,7 @@ function Home({
 
       <div className="synced">
         <strong>All {reports} reports unified.</strong>
-        <span>{years} years of data synced.</span>
-        <span>Last updated {results.map((r) => r.reportDate).sort().slice(-1)[0]}</span>
+        <span>{years} years of data synced, last updated {results.map((r) => r.reportDate).sort().slice(-1)[0]}</span>
       </div>
 
       <h2 className="section-title">Key metrics</h2>
