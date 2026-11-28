@@ -16,6 +16,7 @@ import {
 import { answer, DISCLAIMER } from "./lib/chat";
 import { correlation, parseLifestyle, trajectory } from "./lib/trends";
 import lifestyleCsv from "./data/lifestyle_sample.csv?raw";
+import { SAMPLE_MEDICATIONS, type Medication } from "./lib/medications";
 const LIFESTYLE = parseLifestyle(lifestyleCsv);
 
 type Tab = "home" | "add" | "visit" | "ask" | "demo";
@@ -139,6 +140,21 @@ function badgeClass(s: string) {
   return s === "In range" ? "ok" : s === "Near edge" ? "watch" : "out";
 }
 
+function MedicationsCard({ meds }: { meds: Medication[] }) {
+  return (
+    <div className="card meds-card">
+      <h2>Medications</h2>
+      {meds.map((d) => (
+        <div className="med-row" key={d.name}>
+          <strong>{d.name}</strong>
+          <span className="muted">{d.dose} · since {d.startDate} · {d.prescriber}</span>
+        </div>
+      ))}
+      <p className="muted small">Reference only. Check changes with your pharmacist or doctor.</p>
+    </div>
+  );
+}
+
 function Home({
   results,
   name,
@@ -229,6 +245,9 @@ function Home({
           ))}
         </div>
       )}
+
+      <h2 className="section-title">Medications</h2>
+      <MedicationsCard meds={SAMPLE_MEDICATIONS} />
 
       <h2 className="section-title">Timeline</h2>
       <TimelineList results={results} />
@@ -591,6 +610,7 @@ function VisitPrep({ results }: { results: Result[] }) {
   return (
     <section>
       <h1>Visit prep</h1>
+      <MedicationsCard meds={SAMPLE_MEDICATIONS} />
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (
         <div className="card" key={i.marker.name}>
