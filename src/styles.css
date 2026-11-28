@@ -8,7 +8,7 @@ body {
 }
 .app { max-width: 420px; margin: 0 auto; min-height: 100vh; background: #fff; display: flex; flex-direction: column; }
 .top { padding: 14px 16px; border-bottom: 1px solid #e4e8ec; }
-.brand { color: #1d5fb8; font-weight: 600; }
+.brand { color: #1d5fb8; font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; }
 .content { flex: 1; padding: 16px; padding-bottom: 96px; }
 h1 { font-size: 24px; margin: 4px 0 16px; }
 h2 { font-size: 17px; margin: 0 0 8px; }
@@ -42,8 +42,8 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .q { font-weight: 600; margin: 0 0 4px; }
 .a { margin: 0; white-space: pre-line; background: #f5f7f9; padding: 10px; border-radius: 10px; }
 .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px; display: flex; background: #fff; border-top: 1px solid #e4e8ec; }
-.nav-btn { flex: 1; background: none; border: 0; padding: 12px 2px; min-height: 52px; font: inherit; font-size: 12px; color: #6b7785; cursor: pointer; }
-.nav-btn.active { color: #1d5fb8; font-weight: 600; }
+.nav-btn { flex: 1; background: none; border: 0; padding: 12px 2px; min-height: 52px; font: inherit; font-size: 14px; font-weight: 600; color: #6b7785; cursor: pointer; }
+.nav-btn.active { color: #1d5fb8; font-weight: 700; }
 .ref-band { fill: #eef5fb; }
 .opt-band { fill: #d5eaf8; }
 .line { stroke: #1d5fb8; stroke-width: 2; }
