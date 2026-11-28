@@ -48,10 +48,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <span className="brand-group">
-          <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }}>Health Planner</button>
-          <span className="sample-tag">Sample data</span>
-        </span>
+        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }}>Health Planner</button>
         {(profile.name || profile.age || profile.gender) && (
           <span className="profile-pill">
             {[profile.name, profile.age && `${profile.age}`, profile.gender].filter(Boolean).join(", ")}
