@@ -357,7 +357,6 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
 
   return (
     <section>
-      <button className="link" onClick={onBack}>← Back</button>
       <div className="marker-head">
         <h1>{m.name}</h1>
         <p className="muted">{last.value} {m.unit} · {last.reportDate}</p>
