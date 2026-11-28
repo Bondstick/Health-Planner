@@ -44,7 +44,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <span className="brand">Personal Health Planner</span>
+        <span className="brand">Health Planner</span>
         {(profile.name || profile.age || profile.gender) && (
           <span className="profile-pill">
             {[profile.name, profile.age && `${profile.age}`, profile.gender].filter(Boolean).join(", ")}
@@ -176,7 +176,6 @@ function Home({
 
   return (
     <section>
-      <p className="greeting">{greeting()}</p>
       <h1>{name || "Your results"}</h1>
       {(profile.age || profile.gender) && (
         <p className="muted">{[profile.age && `${profile.age} years old`, profile.gender].filter(Boolean).join(" · ")}</p>
