@@ -204,12 +204,14 @@ function Home({
           const dir = last.value > first.value ? "Rising" : last.value < first.value ? "Falling" : "Stable";
           return (
             <button key={m.name} className="metric-card" onClick={() => onOpen(m.name)}>
-              <span className="metric-name">{m.name}</span>
-              <span className={`metric-value ${badgeClass(s)}`}>
-                {last.value} <small>{m.unit}</small>
-              </span>
-              <span className="metric-trend">
-                {dir === "Stable" ? "Stable" : `${dir} since ${first.reportDate.slice(0, 4)}`}
+              <span className="metric-text">
+                <span className="metric-name">{m.name}</span>
+                <span className={`metric-value ${badgeClass(s)}`}>
+                  {last.value} <small>{m.unit}</small>
+                </span>
+                <span className="metric-trend">
+                  {dir === "Stable" ? "Stable" : `${dir} since ${first.reportDate.slice(0, 4)}`}
+                </span>
               </span>
               <RangeBar value={last.value} low={m.referenceLow} high={m.referenceHigh} tone={badgeClass(s)} />
             </button>
