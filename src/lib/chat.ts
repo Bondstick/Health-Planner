@@ -1,0 +1,55 @@
+import { MARKERS, findMarker } from "./markers";
+import { explain, latest, optimalLabel, radarFlags, statusOf } from "./analysis";
+import type { Result } from "./types";
+
+// Rule-based chatbot. It answers only from the user's own stored results.
+// No AI service or API key is used.
+export function answer(question: string, results: Result[]): string {
+  const q = question.toLowerCase();
+
+  if (results.length === 0) {
+    return "There are no results yet. Load the sample data or add a report, then ask again.";
+  }
+
+  // Watch list
+  if (/watch|radar|worry|flag/.test(q)) {
+    const flags = radarFlags(results);
+    if (flags.length === 0) return "Nothing is on your watch list right now.";
+    return flags.map((f) => f.reason).join(" ");
+  }
+
+  // Latest value for a named marker
+  const named = MARKERS.find((m) => q.includes(m.name.toLowerCase()) || (m.name === "HbA1c" && q.includes("a1c")));
+  if (named) {
+    const last = latest(results, named.name);
+    if (!last) return `I don't have any ${named.name} results yet.`;
+    if (/mean|what is|what's|explain|define/.test(q)) {
+      return explain(results, named);
+    }
+    const s = statusOf(last.value, named.referenceLow, named.referenceHigh);
+    return `Your latest ${named.name} is ${last.value} ${named.unit} on ${last.reportDate} (${s.toLowerCase()}). Against the optimal range it is: ${optimalLabel(last.value, named).toLowerCase()}.`;
+  }
+
+  // Latest of everything
+  if (/latest|last|recent|current|all/.test(q)) {
+    return MARKERS.map((m) => {
+      const last = latest(results, m.name);
+      if (!last) return null;
+      return `${m.name}: ${last.value} ${m.unit} (${last.reportDate})`;
+    })
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  // Doctor visit
+  if (/doctor|visit|ask|question/.test(q)) {
+    return "Open the Visit prep tab. It lists the markers to discuss and three questions for each.";
+  }
+
+  // Help
+  return `I can tell you your latest result for a marker (for example "latest LDL"), what a marker means, what's on your watch list, or what to ask at your visit. Markers I know: ${MARKERS.map((m) => m.name).join(", ")}.`;
+}
+
+export const DISCLAIMER = "This is general information from your own results, not medical advice. Ask your doctor about your results.";
+
+export { findMarker };

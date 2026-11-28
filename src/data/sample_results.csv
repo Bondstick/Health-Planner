@@ -1,0 +1,65 @@
+report_date,clinic_name,marker_name,value,unit,reference_low,reference_high
+2016-11-15,Clinic A,HbA1c,5.3,%,4.0,5.6
+2016-11-15,Clinic A,LDL cholesterol,113,mg/dL,0,130
+2016-11-15,Clinic A,ALT,21,U/L,7,56
+2016-11-15,Clinic A,Vitamin D,30,ng/mL,30,100
+2017-11-15,Clinic B,HbA1c,5.4,%,4.0,5.6
+2017-11-15,Clinic B,LDL cholesterol,122,mg/dL,0,130
+2017-11-15,Clinic B,ALT,26,U/L,7,56
+2017-11-15,Clinic B,Vitamin D,28,ng/mL,30,100
+2018-11-15,Lab C,HbA1c,5.4,%,4.0,5.6
+2018-11-15,Lab C,LDL cholesterol,118,mg/dL,0,130
+2018-11-15,Lab C,ALT,23,U/L,7,56
+2018-11-15,Lab C,Vitamin D,28,ng/mL,30,100
+2019-11-15,Clinic A,HbA1c,5.4,%,4.0,5.6
+2019-11-15,Clinic A,LDL cholesterol,122,mg/dL,0,130
+2019-11-15,Clinic A,ALT,27,U/L,7,56
+2019-11-15,Clinic A,Vitamin D,27,ng/mL,30,100
+2020-11-15,Clinic B,HbA1c,5.5,%,4.0,5.6
+2020-11-15,Clinic B,LDL cholesterol,129,mg/dL,0,130
+2020-11-15,Clinic B,ALT,30,U/L,7,56
+2020-11-15,Clinic B,Vitamin D,23,ng/mL,30,100
+2021-11-15,Lab C,HbA1c,5.7,%,4.0,5.6
+2021-11-15,Lab C,LDL cholesterol,132,mg/dL,0,130
+2021-11-15,Lab C,ALT,28,U/L,7,56
+2021-11-15,Lab C,Vitamin D,22,ng/mL,30,100
+2022-05-15,Clinic A,HbA1c,5.8,%,4.0,5.6
+2022-05-15,Clinic A,LDL cholesterol,130,mg/dL,0,130
+2022-05-15,Clinic A,ALT,28,U/L,7,56
+2022-05-15,Clinic A,Vitamin D,21,ng/mL,30,100
+2022-11-15,Clinic B,HbA1c,5.8,%,4.0,5.6
+2022-11-15,Clinic B,LDL cholesterol,134,mg/dL,0,130
+2022-11-15,Clinic B,ALT,33,U/L,7,56
+2022-11-15,Clinic B,Vitamin D,24,ng/mL,30,100
+2023-05-15,Lab C,HbA1c,5.8,%,4.0,5.6
+2023-05-15,Lab C,LDL cholesterol,139,mg/dL,0,130
+2023-05-15,Lab C,ALT,31,U/L,7,56
+2023-05-15,Lab C,Vitamin D,22,ng/mL,30,100
+2023-11-15,Clinic A,HbA1c,5.8,%,4.0,5.6
+2023-11-15,Clinic A,LDL cholesterol,137,mg/dL,0,130
+2023-11-15,Clinic A,ALT,35,U/L,7,56
+2023-11-15,Clinic A,Vitamin D,22,ng/mL,30,100
+2024-05-15,Clinic B,HbA1c,5.9,%,4.0,5.6
+2024-05-15,Clinic B,LDL cholesterol,132,mg/dL,0,130
+2024-05-15,Clinic B,ALT,32,U/L,7,56
+2024-05-15,Clinic B,Vitamin D,20,ng/mL,30,100
+2024-11-15,Lab C,HbA1c,5.8,%,4.0,5.6
+2024-11-15,Lab C,LDL cholesterol,135,mg/dL,0,130
+2024-11-15,Lab C,ALT,32,U/L,7,56
+2024-11-15,Lab C,Vitamin D,19,ng/mL,30,100
+2025-05-15,Clinic A,HbA1c,5.9,%,4.0,5.6
+2025-05-15,Clinic A,LDL cholesterol,138,mg/dL,0,130
+2025-05-15,Clinic A,ALT,34,U/L,7,56
+2025-05-15,Clinic A,Vitamin D,18,ng/mL,30,100
+2025-11-15,Clinic B,HbA1c,5.9,%,4.0,5.6
+2025-11-15,Clinic B,LDL cholesterol,145,mg/dL,0,130
+2025-11-15,Clinic B,ALT,36,U/L,7,56
+2025-11-15,Clinic B,Vitamin D,19,ng/mL,30,100
+2026-05-15,Lab C,HbA1c,5.9,%,4.0,5.6
+2026-05-15,Lab C,LDL cholesterol,144,mg/dL,0,130
+2026-05-15,Lab C,ALT,34,U/L,7,56
+2026-05-15,Lab C,Vitamin D,17,ng/mL,30,100
+2026-11-15,Clinic A,HbA1c,6.1,%,4.0,5.6
+2026-11-15,Clinic A,LDL cholesterol,144,mg/dL,0,130
+2026-11-15,Clinic A,ALT,37,U/L,7,56
+2026-11-15,Clinic A,Vitamin D,18,ng/mL,30,100
