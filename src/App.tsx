@@ -276,6 +276,10 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
   const history = historyFor(results, name);
   const last = latest(results, name);
   const questions = useMemo(() => (m ? doctorQuestions(results, m) : []), [results, m]);
+  // Chart: the latest reading of each year, for the last five years. The Table tab keeps every result.
+  const byYear = new Map<string, Result>();
+  history.forEach((h) => byYear.set(h.reportDate.slice(0, 4), h));
+  const chartHistory = [...byYear.keys()].sort().slice(-5).map((y) => byYear.get(y)!);
 
   if (!m || !last) {
     return (
@@ -307,16 +311,10 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
         ))}
       </div>
 
-      <div className="row">
-        <span className={`badge ${badgeClass(s)}`}>Lab: {s}</span>
-        <span className="badge neutral">{optimalLabel(last.value, m)}</span>
-      </div>
-
       {view === "graph" && (
         <div className="chart-wrap">
-          <p className="chart-sub">{history.length > 0 ? `${new Set(history.map((h) => h.reportDate.slice(0, 4))).size}-year multi-point chart` : ""}</p>
-          <Chart history={history} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
-          <p className="note">Lighter band: lab normal range. Darker band: optimal range (placeholder).</p>
+          <p className="chart-sub">{chartHistory.length}-year multi-point chart</p>
+          <Chart history={chartHistory} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
         </div>
       )}
 
@@ -414,11 +412,9 @@ function Chart({
         </text>
       ))}
       {history.map((h, i) => {
-        const firstOfYear = i === 0 || history[i - 1].reportDate.slice(0, 4) !== h.reportDate.slice(0, 4);
-        if (!firstOfYear) return null;
         return (
           <text key={"y" + h.reportDate} x={x(i)} y={H - 10} textAnchor="middle" className="axis">
-            {"’" + h.reportDate.slice(2, 4)}
+            {h.reportDate.slice(0, 4)}
           </text>
         );
       })}
