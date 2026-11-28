@@ -68,3 +68,27 @@ export function saveName(name: string): void {
     // Storage blocked: the name stays in memory for this visit.
   }
 }
+
+// Profile shown on Home. Entered by the user; stored only on this device.
+export type Profile = { name: string; age: string; gender: string };
+
+const PROFILE_KEY = "health-planner-profile-v1";
+
+export function loadProfile(): Profile {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (raw) return JSON.parse(raw) as Profile;
+    // Migrate the name saved by the earlier version, if any.
+    return { name: loadName(), age: "", gender: "" };
+  } catch {
+    return { name: "", age: "", gender: "" };
+  }
+}
+
+export function saveProfile(p: Profile): void {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+  } catch {
+    // Storage blocked: the profile stays in memory for this visit.
+  }
+}

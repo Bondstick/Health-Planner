@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { MARKERS, findMarker } from "./lib/markers";
-import { hasSavedResults, loadName, loadResults, loadSample, saveName, saveResults } from "./lib/storage";
+import { hasSavedResults, loadProfile, loadResults, loadSample, saveProfile, saveResults, type Profile } from "./lib/storage";
 import type { Result } from "./lib/types";
 import {
   explain,
@@ -25,7 +25,8 @@ export default function App() {
   );
   const [tab, setTab] = useState<Tab>("home");
   const [openMarker, setOpenMarker] = useState<string | null>(null);
-  const [name, setName] = useState<string>(() => loadName());
+  const [profile, setProfile] = useState<Profile>(() => loadProfile());
+  const name = profile.name;
   const [notice, setNotice] = useState<string | null>(() =>
     autoLoaded ? "Sample data loaded automatically. You can clear it under Demo data." : null,
   );
@@ -60,7 +61,7 @@ export default function App() {
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} onOpen={setOpenMarker} onGoAdd={() => setTab("add")} onGoDemo={() => setTab("demo")} />
+            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => setTab("add")} onGoDemo={() => setTab("demo")} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -74,11 +75,12 @@ export default function App() {
         {tab === "ask" && <Ask results={results} />}
         {tab === "demo" && (
           <Demo
-            name={name}
-            onSaveName={(n) => {
-              saveName(n);
-              setName(n.trim());
-              setNotice(n.trim() ? `Name saved: ${n.trim()}.` : "Name cleared.");
+            profile={profile}
+            onSaveProfile={(p) => {
+              const clean = { name: p.name.trim(), age: p.age.trim(), gender: p.gender };
+              saveProfile(clean);
+              setProfile(clean);
+              setNotice(clean.name ? `Saved: ${clean.name}${clean.age ? `, ${clean.age}` : ""}${clean.gender ? `, ${clean.gender}` : ""}.` : "Profile cleared.");
             }}
             onLoad={() => {
               try {
@@ -132,12 +134,14 @@ function badgeClass(s: string) {
 function Home({
   results,
   name,
+  profile,
   onOpen,
   onGoAdd,
   onGoDemo,
 }: {
   results: Result[];
   name: string;
+  profile: Profile;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
   onGoDemo: () => void;
@@ -169,6 +173,9 @@ function Home({
     <section>
       <p className="greeting">{greeting()}</p>
       <h1>{name || "Your results"}</h1>
+      {(profile.age || profile.gender) && (
+        <p className="muted">{[profile.age && `${profile.age} years old`, profile.gender].filter(Boolean).join(" · ")}</p>
+      )}
 
       <input
         className="search"
@@ -549,26 +556,38 @@ function Ask({ results }: { results: Result[] }) {
 }
 
 function Demo({
-  name,
-  onSaveName,
+  profile,
+  onSaveProfile,
   onLoad,
   onClear,
 }: {
-  name: string;
-  onSaveName: (n: string) => void;
+  profile: Profile;
+  onSaveProfile: (p: Profile) => void;
   onLoad: () => void;
   onClear: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const [draft, setDraft] = useState(name);
+  const [draft, setDraft] = useState<Profile>(profile);
   return (
     <section>
       <h1>Demo data</h1>
       <div className="card">
-        <label>Name shown on Home
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Robert" />
+        <label>Name
+          <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Robert" />
         </label>
-        <button className="btn secondary" onClick={() => onSaveName(draft)}>Save name</button>
+        <label>Age
+          <input inputMode="numeric" value={draft.age} onChange={(e) => setDraft({ ...draft, age: e.target.value.replace(/\D/g, "").slice(0, 3) })} placeholder="e.g. 52" />
+        </label>
+        <label>Gender
+          <select value={draft.gender} onChange={(e) => setDraft({ ...draft, gender: e.target.value })}>
+            <option value="">Not set</option>
+            <option>Female</option>
+            <option>Male</option>
+            <option>Non-binary</option>
+            <option>Prefer not to say</option>
+          </select>
+        </label>
+        <button className="btn secondary" onClick={() => onSaveProfile(draft)}>Save profile</button>
       </div>
       <div className="card">
         <p><strong>Sample data. Fictional values.</strong></p>
