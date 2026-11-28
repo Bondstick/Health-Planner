@@ -86,3 +86,6 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .profile-pill { color: #1f2933; }
 
 .chart-wrap { margin: 4px -4px 8px; }
+.chart-sub { font-size: 14px; color: #6b7785; margin: 0 4px 4px; }
+.zone-label { font-size: 11px; fill: #3c6e9e; }
+.out-zone { fill: rgba(194, 65, 12, 0.08); }

@@ -288,7 +288,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
 
   const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
   const tabs: { id: "graph" | "table" | "explain"; label: string }[] = [
-    { id: "graph", label: "Graph" },
+    { id: "graph", label: "Graph View" },
     { id: "table", label: "Table" },
     { id: "explain", label: "AI Analysis" },
   ];
@@ -314,6 +314,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
 
       {view === "graph" && (
         <div className="chart-wrap">
+          <p className="chart-sub">{history.length > 0 ? `${new Set(history.map((h) => h.reportDate.slice(0, 4))).size}-year multi-point chart` : ""}</p>
           <Chart history={history} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
           <p className="note">Lighter band: lab normal range. Darker band: optimal range (placeholder).</p>
         </div>
@@ -386,10 +387,20 @@ function Chart({
   const x = (i: number) => PX + (i * plotW) / Math.max(1, history.length - 1);
   const y = (v: number) => TOP + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
   const points = history.map((h, i) => `${x(i)},${y(h.value)}`).join(" ");
+  // First index of the trailing run of readings outside the lab range (-1 if none).
+  let outStart = -1;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (statusOf(history[i].value, low, high) === "Out of range") outStart = i;
+    else break;
+  }
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Trend chart in ${unit}`}>
+      {outStart >= 0 && (
+        <rect x={x(outStart) - 10} y={TOP} width={PX + plotW - (x(outStart) - 10)} height={plotH} className="out-zone" />
+      )}
       <rect x={PX} y={y(high)} width={plotW} height={Math.max(0, y(low) - y(high))} className="ref-band" />
+      <text x={PX + 6} y={y(low) - 6} className="zone-label">Normal range {low}–{high}</text>
       <rect x={PX} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
       <polyline points={points} className="line" fill="none" />
       {history.map((h, i) => {
