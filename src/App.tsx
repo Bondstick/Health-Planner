@@ -68,12 +68,17 @@ export default function App() {
         {tab === "demo" && (
           <Demo
             onLoad={() => {
-              const sample = loadSample();
-              setResults(sample);
-              const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
-              setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
-              setOpenMarker(null);
-              setTab("home");
+              try {
+                const sample = loadSample();
+                if (sample.length === 0) throw new Error("the sample file is empty");
+                setResults(sample);
+                const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
+                setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
+                setOpenMarker(null);
+                setTab("home");
+              } catch (err) {
+                setNotice(`Could not load the sample data: ${(err as Error).message}`);
+              }
             }}
             onClear={() => {
               setResults([]);
