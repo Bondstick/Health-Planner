@@ -9,7 +9,7 @@ export type Medication = {
   prescriber: string;
 };
 
-// Columns: name,dose,start_date,prescriber (no commas inside values).
+// Columns: name,dose,start_date,prescriber. Wrap a value in double quotes if it contains a comma.
 export function parseMedications(csv: string): Medication[] {
   const [header, ...lines] = csv.trim().split(/\r?\n/);
   const cols = header.split(",").map((c) => c.trim());
@@ -17,7 +17,7 @@ export function parseMedications(csv: string): Medication[] {
   return lines
     .filter((l) => l.trim() !== "")
     .map((l) => {
-      const f = l.split(",").map((v) => v.trim());
+      const f = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((v) => v.trim().replace(/^"|"$/g, ""));
       return { name: f[idx("name")], dose: f[idx("dose")], startDate: f[idx("start_date")], prescriber: f[idx("prescriber")] };
     });
 }
