@@ -412,7 +412,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
 
       {view === "graph" && (() => {
         const traj = trajectory(history, m);
-        const zone = correlation(history, m, LIFESTYLE, "zone2", "zone-2 cardio minutes per week");
+        const zone = correlation(history, m, LIFESTYLE, "zone2", "low-intensity cardio minutes per week");
         const fib = correlation(history, m, LIFESTYLE, "fiber", "fiber grams per day");
         return (
           <div className="trend-card">
