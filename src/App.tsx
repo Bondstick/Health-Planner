@@ -209,6 +209,8 @@ function Home({
         <span>{years} years of data synced, last updated {results.map((r) => r.reportDate).sort().slice(-1)[0]}</span>
       </div>
 
+      <FiveYearStory results={results} />
+
       <h2 className="section-title">Key metrics</h2>
       <div className="metric-grid">
         {shown.map((m) => {
@@ -740,6 +742,82 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
         )}
       </div>
     </section>
+  );
+}
+
+function FiveYearStory({ results }: { results: Result[] }) {
+  const cacheKey = (() => {
+    const dates = results.map((r) => r.reportDate).sort();
+    return `story:${results.length}:${dates[dates.length - 1] ?? ""}`;
+  })();
+  const [story, setStory] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(cacheKey);
+    } catch {
+      return null;
+    }
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function build() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const markers = MARKERS.flatMap((m) => {
+        const last = latest(results, m.name);
+        if (!last) return [];
+        return [{
+          name: m.name,
+          unit: m.unit,
+          latest: last.value,
+          date: last.reportDate,
+          low: m.referenceLow,
+          high: m.referenceHigh,
+          status: statusOf(last.value, m.referenceLow, m.referenceHigh),
+          trend: trajectory(historyFor(results, m.name), m) ?? "Not enough reports to show a trend.",
+        }];
+      });
+      const res = await fetch("/api/story", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markers }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.story) throw new Error(data.error || "Could not build the story");
+      setStory(data.story);
+      try {
+        localStorage.setItem(cacheKey, data.story);
+      } catch {
+        // Storage blocked: the story still shows for this visit.
+      }
+    } catch (e) {
+      setErr(`Could not build the story right now (${(e as Error).message}).`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card story-card">
+      <h2>Five-year story</h2>
+      {story ? (
+        <>
+          <p className="summary-text">{story}</p>
+          <button className="btn secondary" disabled={busy} onClick={build}>
+            {busy ? "Building…" : "Build again"}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="muted">A short plain-language paragraph on how your numbers changed across all markers over five years.</p>
+          <button className="btn" disabled={busy} onClick={build}>
+            {busy ? "Building…" : "Build five-year story"}
+          </button>
+        </>
+      )}
+      {err && <p className="notice">{err}</p>}
+    </div>
   );
 }
 
