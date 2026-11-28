@@ -84,4 +84,5 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .brand, .profile-pill { font-family: inherit; font-size: 16px; font-weight: 700; }
 .brand { color: #1d5fb8; }
 .profile-pill { color: #1f2933; }
-.plot-frame { fill: #fbfcfd; stroke: #d5dce3; stroke-width: 1; }
+
+.chart-wrap { margin: 4px -4px 8px; }

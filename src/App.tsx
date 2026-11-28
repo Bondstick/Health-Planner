@@ -313,9 +313,9 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
       </div>
 
       {view === "graph" && (
-        <div className="card">
+        <div className="chart-wrap">
           <Chart history={history} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
-          <p className="note">Shaded: lab normal range (darker band: optimal placeholder).</p>
+          <p className="note">Lighter band: lab normal range. Darker band: optimal range (placeholder).</p>
         </div>
       )}
 
@@ -374,7 +374,7 @@ function Chart({
 }) {
   // Fixed drawing area; the SVG scales to the card's full width.
   const W = 340;
-  const H = 300;
+  const H = 340;
   const PX = 18; // left/right inset inside the frame
   const TOP = 26; // room for value labels above the top dot
   const BOT = 30; // room for year labels below the frame
@@ -389,7 +389,6 @@ function Chart({
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Trend chart in ${unit}`}>
-      <rect x={PX} y={TOP} width={plotW} height={plotH} className="plot-frame" />
       <rect x={PX} y={y(high)} width={plotW} height={Math.max(0, y(low) - y(high))} className="ref-band" />
       <rect x={PX} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
       <polyline points={points} className="line" fill="none" />
