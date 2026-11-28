@@ -48,7 +48,10 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }}>Health Planner</button>
+        <span className="brand-group">
+          <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }}>Health Planner</button>
+          <span className="sample-tag">Sample data</span>
+        </span>
         {(profile.name || profile.age || profile.gender) && (
           <span className="profile-pill">
             {[profile.name, profile.age && `${profile.age}`, profile.gender].filter(Boolean).join(", ")}
@@ -117,7 +120,7 @@ export default function App() {
         <NavButton label="Add results" active={tab === "add"} onClick={() => go("add")} />
         <NavButton label="Visit prep" active={tab === "visit"} onClick={() => go("visit")} />
         <NavButton label="Ask" active={tab === "ask"} onClick={() => go("ask")} />
-        <NavButton label="Demo data" active={tab === "demo"} onClick={() => go("demo")} />
+        <NavButton label="Settings" active={tab === "demo"} onClick={() => go("demo")} />
       </nav>
     </div>
   );
@@ -698,7 +701,7 @@ function Demo({
   const [draft, setDraft] = useState<Profile>(profile);
   return (
     <section>
-      <h1>Demo data</h1>
+      <h1>Settings</h1>
       <div className="card how-card">
         <h2>How this works</h2>
         <ul>

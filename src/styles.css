@@ -126,3 +126,6 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .axis-source { font-size: 9px; fill: #8a95a3; }
 .how-card ul { margin: 0; padding-left: 18px; }
 .how-card li { margin-bottom: 8px; font-size: 15px; }
+
+.brand-group { display: inline-flex; align-items: center; gap: 8px; }
+.sample-tag { font-size: 11px; font-weight: 600; background: #fff4d6; color: #7a5200; border: 1px solid #f2c96d; border-radius: 6px; padding: 2px 6px; }
