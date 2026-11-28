@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MARKERS, findMarker } from "./lib/markers";
 import { hasSavedResults, loadProfile, loadResults, loadSample, saveProfile, saveResults, type Profile } from "./lib/storage";
-import type { Result } from "./lib/types";
+import type { Marker, Result } from "./lib/types";
 import {
   explain,
   historyFor,
@@ -273,6 +273,61 @@ function TimelineList({ results }: { results: Result[] }) {
   );
 }
 
+function Actionable({ m, points, facts }: { m: Marker; points: Result[]; facts: string[] }) {
+  const latestRow = points[points.length - 1];
+  const cacheKey = latestRow ? `actionable:${m.name}:${latestRow.reportDate}:${latestRow.value}` : "";
+  const [text, setText] = useState<string | null>(() => {
+    try {
+      return cacheKey ? localStorage.getItem(cacheKey) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function generate() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch("/api/trends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          marker: m.name,
+          unit: m.unit,
+          low: m.referenceLow,
+          high: m.referenceHigh,
+          readings: points.map((p) => ({ date: p.reportDate, value: p.value })),
+          facts,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.actionable) throw new Error(data.error || "Could not generate");
+      setText(data.actionable);
+      try {
+        if (cacheKey) localStorage.setItem(cacheKey, data.actionable);
+      } catch {
+        // Storage blocked: the text still shows for this visit.
+      }
+    } catch (e) {
+      setErr(`Could not generate right now (${(e as Error).message}).`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (text) return <span>{text}</span>;
+  return (
+    <span>
+      <button className="link" onClick={generate} disabled={busy || points.length < 2}>
+        {busy ? "Generating…" : "Generate advice"}
+      </button>
+      {err && <span className="muted"> {err}</span>}
+    </span>
+  );
+}
+
 function MarkerDetail({ name, results, onBack }: { name: string; results: Result[]; onBack: () => void }) {
   const [view, setView] = useState<"graph" | "table" | "explain">("graph");
   const m = findMarker(name);
@@ -331,7 +386,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
             <ul>
               <li><strong>Trajectory:</strong> {traj ?? "Not enough readings in the last three years."}</li>
               <li><strong>Correlations:</strong> {zone ?? "Not enough matching data."} {fib ?? ""}</li>
-              <li><strong>Actionable:</strong> Plain-language advice will appear here once an AI model is connected.</li>
+              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory} facts={[traj, zone, fib].filter((f): f is string => Boolean(f))} /></li>
             </ul>
           </div>
         );
