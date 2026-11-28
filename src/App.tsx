@@ -360,6 +360,9 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
       <div className="marker-head">
         <h1>{m.name}</h1>
         <p className="muted">{last.value} {m.unit} · {last.reportDate}</p>
+        <p className="muted range-line">
+          Normal {m.referenceLow}–{m.referenceHigh} {m.unit} · Optimal {m.optimalLow}–{m.optimalHigh} {m.unit} (demo value)
+        </p>
       </div>
 
       <div className="tabs" role="tablist">

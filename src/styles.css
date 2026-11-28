@@ -107,3 +107,8 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .marker-head .muted {
   margin: 0;
 }
+
+.marker-head .range-line {
+  width: 100%;
+  font-size: 13px;
+}
