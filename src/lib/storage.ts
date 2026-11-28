@@ -50,3 +50,21 @@ export function hasSavedResults(): boolean {
     return true; // storage blocked: don't auto-load, the button still works
   }
 }
+
+const NAME_KEY = "health-planner-name-v1";
+
+export function loadName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveName(name: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, name.trim());
+  } catch {
+    // Storage blocked: the name stays in memory for this visit.
+  }
+}

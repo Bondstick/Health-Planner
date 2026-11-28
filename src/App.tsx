@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { MARKERS, findMarker } from "./lib/markers";
-import { hasSavedResults, loadResults, loadSample, saveResults } from "./lib/storage";
+import { hasSavedResults, loadName, loadResults, loadSample, saveName, saveResults } from "./lib/storage";
 import type { Result } from "./lib/types";
 import {
   explain,
@@ -25,6 +25,7 @@ export default function App() {
   );
   const [tab, setTab] = useState<Tab>("home");
   const [openMarker, setOpenMarker] = useState<string | null>(null);
+  const [name, setName] = useState<string>(() => loadName());
   const [notice, setNotice] = useState<string | null>(() =>
     autoLoaded ? "Sample data loaded automatically. You can clear it under Demo data." : null,
   );
@@ -59,7 +60,7 @@ export default function App() {
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} onOpen={setOpenMarker} onGoAdd={() => setTab("add")} onGoDemo={() => setTab("demo")} />
+            <Home results={results} name={name} onOpen={setOpenMarker} onGoAdd={() => setTab("add")} onGoDemo={() => setTab("demo")} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -73,6 +74,12 @@ export default function App() {
         {tab === "ask" && <Ask results={results} />}
         {tab === "demo" && (
           <Demo
+            name={name}
+            onSaveName={(n) => {
+              saveName(n);
+              setName(n.trim());
+              setNotice(n.trim() ? `Name saved: ${n.trim()}.` : "Name cleared.");
+            }}
             onLoad={() => {
               try {
                 const sample = loadSample();
@@ -113,13 +120,20 @@ function NavButton({ label, active, onClick }: { label: string; active: boolean;
   );
 }
 
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
 function Home({
   results,
+  name,
   onOpen,
   onGoAdd,
   onGoDemo,
 }: {
   results: Result[];
+  name: string;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
   onGoDemo: () => void;
@@ -143,7 +157,9 @@ function Home({
 
   return (
     <section>
+      <p className="greeting">{greeting()}{name ? `, ${name}` : ""}</p>
       <h1>Your health numbers</h1>
+      <p className="muted">{name ? `${name}'s` : "Your"} results from {new Set(results.map((r) => r.clinicName)).size} clinics</p>
 
       {flags.length > 0 && (
         <div className="card watch">
@@ -437,11 +453,28 @@ function Ask({ results }: { results: Result[] }) {
   );
 }
 
-function Demo({ onLoad, onClear }: { onLoad: () => void; onClear: () => void }) {
+function Demo({
+  name,
+  onSaveName,
+  onLoad,
+  onClear,
+}: {
+  name: string;
+  onSaveName: (n: string) => void;
+  onLoad: () => void;
+  onClear: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
+  const [draft, setDraft] = useState(name);
   return (
     <section>
       <h1>Demo data</h1>
+      <div className="card">
+        <label>Name shown on Home
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Robert" />
+        </label>
+        <button className="btn secondary" onClick={() => onSaveName(draft)}>Save name</button>
+      </div>
       <div className="card">
         <p><strong>Sample data. Fictional values.</strong></p>
         <p className="muted">16 reports from 2016 to 2026, from three clinics.</p>

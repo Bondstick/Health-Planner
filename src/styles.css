@@ -49,3 +49,4 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .line { stroke: #1d5fb8; stroke-width: 2; }
 .dot { fill: #1d5fb8; }
 .axis { font-size: 11px; fill: #6b7785; }
+.greeting { font-size: 14px; color: #6b7785; margin: 0; }
