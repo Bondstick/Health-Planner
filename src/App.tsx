@@ -55,7 +55,11 @@ export default function App() {
         {tab === "ask" && <Ask results={results} />}
         {tab === "demo" && (
           <Demo
-            onLoad={() => setResults(loadSample())}
+            onLoad={() => {
+              setResults(loadSample());
+              setOpenMarker(null);
+              setTab("home");
+            }}
             onClear={() => setResults([])}
           />
         )}
