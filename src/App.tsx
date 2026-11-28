@@ -576,7 +576,7 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
           <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
         </label>
         <label>Clinic or lab
-          <input value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="e.g. Clinic A" />
+          <input value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="e.g. Maple Ridge Clinic" />
         </label>
 
         {rows.map((r, i) => (
