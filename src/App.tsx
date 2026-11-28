@@ -283,7 +283,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
   const tabs: { id: "graph" | "table" | "explain"; label: string }[] = [
     { id: "graph", label: "Graph" },
     { id: "table", label: "Table" },
-    { id: "explain", label: "Explanation" },
+    { id: "explain", label: "AI Analysis" },
   ];
 
   return (
