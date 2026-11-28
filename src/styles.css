@@ -127,3 +127,11 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .how-card ul { margin: 0; padding-left: 18px; }
 .how-card li { margin-bottom: 8px; font-size: 15px; }
 
+
+@media print {
+  .top, .bottom-nav, .no-print, .notice, .search { display: none !important; }
+  body, .app { background: #fff; }
+  .app { max-width: none; min-height: 0; }
+  .content { padding: 0; }
+  .card { break-inside: avoid; }
+}

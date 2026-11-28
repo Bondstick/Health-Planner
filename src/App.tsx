@@ -641,6 +641,7 @@ function VisitPrep({ results }: { results: Result[] }) {
           {copied ? "Copied" : "Copy all"}
         </button>
       )}
+      <button className="btn secondary no-print" onClick={() => window.print()}>Print or save as PDF</button>
       <p className="disclaimer">{DISCLAIMER}</p>
     </section>
   );
