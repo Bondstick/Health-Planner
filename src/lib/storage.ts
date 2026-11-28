@@ -41,3 +41,12 @@ export function saveResults(results: Result[]): void {
 export function loadSample(): Result[] {
   return parseSampleCsv(sampleCsv);
 }
+
+// True if the app has ever saved results on this device (even an empty list).
+export function hasSavedResults(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    return true; // storage blocked: don't auto-load, the button still works
+  }
+}

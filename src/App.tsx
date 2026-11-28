@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { MARKERS, findMarker } from "./lib/markers";
-import { loadResults, loadSample, saveResults } from "./lib/storage";
+import { hasSavedResults, loadResults, loadSample, saveResults } from "./lib/storage";
 import type { Result } from "./lib/types";
 import {
   explain,
@@ -18,10 +18,16 @@ import { answer, DISCLAIMER } from "./lib/chat";
 type Tab = "home" | "add" | "visit" | "ask" | "demo";
 
 export default function App() {
-  const [results, setResults] = useState<Result[]>(() => loadResults());
+  // First visit on this device: load the sample data so the demo is ready at once.
+  const [autoLoaded] = useState(() => !hasSavedResults());
+  const [results, setResults] = useState<Result[]>(() =>
+    hasSavedResults() ? loadResults() : loadSample(),
+  );
   const [tab, setTab] = useState<Tab>("home");
   const [openMarker, setOpenMarker] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(() =>
+    autoLoaded ? "Sample data loaded automatically. You can clear it under Demo data." : null,
+  );
 
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
