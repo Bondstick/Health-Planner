@@ -360,9 +360,6 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
       <div className="marker-head">
         <h1>{m.name}</h1>
         <p className="muted">{last.value} {m.unit} · {last.reportDate}</p>
-        <p className="muted range-line">
-          Normal {m.referenceLow}–{m.referenceHigh} {m.unit} · Optimal {m.optimalLow}–{m.optimalHigh} {m.unit} (demo value)
-        </p>
       </div>
 
       <div className="tabs" role="tablist">
@@ -378,6 +375,11 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
           <p className="chart-sub">{chartHistory.length}-year multi-point chart</p>
           <Chart history={chartHistory} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
         </div>
+      )}
+      {view === "graph" && (
+        <p className="range-line">
+          Normal {m.referenceLow}–{m.referenceHigh} {m.unit} · Optimal {m.optimalLow}–{m.optimalHigh} {m.unit} (demo value)
+        </p>
       )}
 
       {view === "graph" && (() => {

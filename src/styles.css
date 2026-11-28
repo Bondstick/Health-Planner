@@ -108,7 +108,8 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
   margin: 0;
 }
 
-.marker-head .range-line {
-  width: 100%;
-  font-size: 13px;
+.range-line {
+  font-size: 12px;
+  font-weight: 700;
+  margin: 8px 0 0;
 }
