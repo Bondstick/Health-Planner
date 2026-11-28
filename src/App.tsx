@@ -271,6 +271,7 @@ function RangeBar({ value, low, high, tone }: { value: number; low: number; high
 }
 
 function TimelineList({ results }: { results: Result[] }) {
+  const [showAll, setShowAll] = useState(false);
   const groups = new Map<string, { date: string; clinic: string; count: number }>();
   results.forEach((r) => {
     const key = r.reportDate + "|" + r.clinicName;
@@ -278,7 +279,8 @@ function TimelineList({ results }: { results: Result[] }) {
     g.count += 1;
     groups.set(key, g);
   });
-  const rows = [...groups.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const allRows = [...groups.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const rows = showAll ? allRows : allRows.slice(0, 5);
   return (
     <div className="card">
       {rows.map((g) => (
@@ -290,6 +292,11 @@ function TimelineList({ results }: { results: Result[] }) {
           <span className="muted">{g.count} markers</span>
         </div>
       ))}
+      {allRows.length > 5 && (
+        <button className="link more-link" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show less" : `More (${allRows.length - 5} more)`}
+        </button>
+      )}
     </div>
   );
 }
