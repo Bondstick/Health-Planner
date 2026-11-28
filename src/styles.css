@@ -142,3 +142,11 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 
 .visit-summary h2 { margin-bottom: 6px; }
 .summary-text { white-space: pre-line; font-size: 15px; line-height: 1.5; margin: 0 0 8px; }
+
+textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius: 10px; font: inherit; background: #fff; margin-top: 4px; }
+.report-card { display: flex; flex-direction: column; gap: 10px; }
+.report-card h2 { margin: 0; }
+.report-card label { display: flex; flex-direction: column; gap: 4px; }
+.report-row { display: grid; grid-template-columns: 1fr 96px 56px; gap: 8px; align-items: center; }
+.report-row input { margin-top: 0; }
+.report-name { font-weight: 600; }

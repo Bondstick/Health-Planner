@@ -1,0 +1,103 @@
+// Vercel serverless function. Reads a pasted lab report and returns either questions or a table.
+// Keeps the Gemini key on the server.
+// POST { text, answers: [{question, answer}] }
+// Returns { status: "needs_info", questions } or { status: "ready", reportDate, clinicName, rows, skipped }.
+
+const MAX_TEXT = 8000;
+const KNOWN = ["HbA1c", "LDL cholesterol", "ALT", "Vitamin D"];
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Use POST" });
+  }
+
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) {
+    return res.status(500).json({ error: "AI is not configured" });
+  }
+
+  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  const { text, answers } = body;
+  if (typeof text !== "string" || text.trim().length === 0 || text.length > MAX_TEXT) {
+    return res.status(400).json({ error: "Paste a report of up to 8000 characters" });
+  }
+  const safeAnswers = (Array.isArray(answers) ? answers : [])
+    .filter((a) => a && typeof a.question === "string" && typeof a.answer === "string")
+    .slice(0, 10)
+    .map((a) => ({ question: a.question.slice(0, 300), answer: a.answer.slice(0, 300) }));
+
+  const prompt = [
+    "You read a pasted lab report for a personal health app and extract the results.",
+    `Known markers and units: HbA1c (%), LDL cholesterol (mg/dL), ALT (U/L), Vitamin D (ng/mL).`,
+    "Rules:",
+    "- Use only values written in the report text. Never guess, estimate or calculate a value.",
+    "- Match a test to a known marker only when its name clearly refers to that marker. Put any other test name in \"skipped\".",
+    "- A report date (YYYY-MM-DD) and a clinic or lab name are needed. If either is missing or unclear, return status \"needs_info\" with up to 3 short questions asking for it.",
+    "- If a unit in the report differs from the known unit, ask the user about it in a question.",
+    "- Use the user's answers below to fill in what is missing. Do not ask again for anything they have answered.",
+    "- Do not interpret results, diagnose, or recommend any treatment.",
+    "- Respond with JSON only, in one of these shapes:",
+    "  {\"status\":\"needs_info\",\"questions\":[\"...\"]}",
+    "  {\"status\":\"ready\",\"reportDate\":\"YYYY-MM-DD\",\"clinicName\":\"...\",\"rows\":[{\"markerName\":\"...\",\"value\":0,\"unit\":\"...\"}],\"skipped\":[\"...\"]}",
+    "",
+    "Report text:",
+    text,
+    "",
+    "User answers so far:",
+    ...(safeAnswers.length ? safeAnswers.map((a) => `Q: ${a.question} A: ${a.answer}`) : ["None yet"]),
+  ].join("\n");
+
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  let upstream;
+  try {
+    upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 1200, temperature: 0, responseMimeType: "application/json" },
+      }),
+    });
+  } catch {
+    return res.status(502).json({ error: "AI request failed" });
+  }
+  if (!upstream.ok) {
+    return res.status(502).json({ error: "AI request failed" });
+  }
+
+  const data = await upstream.json();
+  const raw = (data?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return res.status(502).json({ error: "The AI reply could not be read. Try again." });
+  }
+
+  if (parsed.status === "needs_info") {
+    const questions = (Array.isArray(parsed.questions) ? parsed.questions : [])
+      .filter((q) => typeof q === "string" && q.trim())
+      .slice(0, 3)
+      .map((q) => q.slice(0, 200));
+    if (questions.length === 0) {
+      return res.status(502).json({ error: "The AI did not return a question. Try again." });
+    }
+    return res.status(200).json({ status: "needs_info", questions });
+  }
+
+  if (parsed.status === "ready") {
+    const reportDate = typeof parsed.reportDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.reportDate) ? parsed.reportDate : null;
+    const clinicName = typeof parsed.clinicName === "string" ? parsed.clinicName.slice(0, 80) : null;
+    const rows = (Array.isArray(parsed.rows) ? parsed.rows : [])
+      .filter((r) => r && KNOWN.includes(r.markerName) && typeof r.value === "number" && Number.isFinite(r.value))
+      .slice(0, 20)
+      .map((r) => ({ markerName: r.markerName, value: r.value, unit: typeof r.unit === "string" ? r.unit.slice(0, 20) : "" }));
+    const skipped = (Array.isArray(parsed.skipped) ? parsed.skipped : [])
+      .filter((s) => typeof s === "string")
+      .slice(0, 20)
+      .map((s) => s.slice(0, 80));
+    return res.status(200).json({ status: "ready", reportDate, clinicName, rows, skipped });
+  }
+
+  return res.status(502).json({ error: "The AI reply was not in the expected form. Try again." });
+}

@@ -530,6 +530,142 @@ function Chart({
   );
 }
 
+type ReportRow = { markerName: string; value: string; unit: string };
+
+function ReportImport({ onSave }: { onSave: (rows: Result[]) => void }) {
+  const [text, setText] = useState("");
+  const [answers, setAnswers] = useState<{ question: string; answer: string }[]>([]);
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [draft, setDraft] = useState<string[]>([]);
+  const [ready, setReady] = useState<{ reportDate: string; clinicName: string; rows: ReportRow[]; skipped: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+
+  async function call(nextAnswers: { question: string; answer: string }[]) {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, answers: nextAnswers }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not read the report");
+      setAnswers(nextAnswers);
+      if (data.status === "needs_info") {
+        setQuestions(data.questions);
+        setDraft(data.questions.map(() => ""));
+        setReady(null);
+      } else {
+        setQuestions([]);
+        setReady({
+          reportDate: data.reportDate ?? "",
+          clinicName: data.clinicName ?? "",
+          rows: data.rows.map((r: { markerName: string; value: number; unit: string }) => ({
+            markerName: r.markerName,
+            value: String(r.value),
+            unit: r.unit,
+          })),
+          skipped: data.skipped ?? [],
+        });
+      }
+    } catch (e) {
+      setErr(`Could not read the report right now (${(e as Error).message}).`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function continueWithAnswers() {
+    const added = questions.map((q, i) => ({ question: q, answer: draft[i].trim() }));
+    call([...answers, ...added]);
+  }
+
+  function saveReport() {
+    if (!ready) return;
+    setSaveErr(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ready.reportDate)) return setSaveErr("Enter the report date.");
+    if (!ready.clinicName.trim()) return setSaveErr("Enter the clinic or lab name.");
+    const out: Result[] = [];
+    for (const r of ready.rows) {
+      const m = findMarker(r.markerName);
+      const v = Number(r.value);
+      if (!m || r.value.trim() === "" || Number.isNaN(v)) return setSaveErr(`Check the value for ${r.markerName}.`);
+      out.push({
+        reportDate: ready.reportDate,
+        clinicName: ready.clinicName.trim(),
+        markerName: m.name,
+        value: v,
+        unit: m.unit,
+        referenceLow: m.referenceLow,
+        referenceHigh: m.referenceHigh,
+      });
+    }
+    if (out.length === 0) return setSaveErr("No results to save.");
+    onSave(out);
+  }
+
+  return (
+    <div className="card report-card">
+      <h2>Paste a report</h2>
+      {questions.length === 0 && !ready && (
+        <>
+          <p className="muted">Paste the text of a lab report. The app asks about anything missing before it builds the table. Use fictional text only in this demo: the text is sent to the AI service.</p>
+          <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste report text here" aria-label="Report text" />
+          <button className="btn" disabled={busy || !text.trim()} onClick={() => call([])}>
+            {busy ? "Reading…" : "Read report"}
+          </button>
+        </>
+      )}
+      {questions.length > 0 && (
+        <>
+          <p>Before I build the table, please answer:</p>
+          {questions.map((q, i) => (
+            <label key={i}>
+              {q}
+              <input value={draft[i]} onChange={(e) => setDraft(draft.map((d, j) => (j === i ? e.target.value : d)))} />
+            </label>
+          ))}
+          <button className="btn" disabled={busy || draft.some((d) => !d.trim())} onClick={continueWithAnswers}>
+            {busy ? "Working…" : "Continue"}
+          </button>
+        </>
+      )}
+      {ready && (
+        <>
+          <label>Report date
+            <input type="date" value={ready.reportDate} onChange={(e) => setReady({ ...ready, reportDate: e.target.value })} />
+          </label>
+          <label>Clinic or lab
+            <input value={ready.clinicName} onChange={(e) => setReady({ ...ready, clinicName: e.target.value })} />
+          </label>
+          <p className="muted small">Check each row before saving.</p>
+          {ready.rows.map((r, i) => (
+            <div className="report-row" key={r.markerName + i}>
+              <span className="report-name">{r.markerName}</span>
+              <input
+                inputMode="decimal"
+                aria-label={`${r.markerName} value`}
+                value={r.value}
+                onChange={(e) => setReady({ ...ready, rows: ready.rows.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })}
+              />
+              <span className="muted">{findMarker(r.markerName)?.unit}</span>
+            </div>
+          ))}
+          {ready.skipped.length > 0 && (
+            <p className="muted small">Not added (not a known marker): {ready.skipped.join(", ")}</p>
+          )}
+          <button className="btn" disabled={ready.rows.length === 0} onClick={saveReport}>Save report</button>
+          {saveErr && <p className="muted">{saveErr}</p>}
+        </>
+      )}
+      {err && <p className="muted">{err}</p>}
+    </div>
+  );
+}
+
 function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
   const [reportDate, setReportDate] = useState("");
   const [clinicName, setClinicName] = useState("");
@@ -566,6 +702,7 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
   return (
     <section>
       <h1>Add results</h1>
+      <ReportImport onSave={onSave} />
       <div className="card">
         <label>Report date
           <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
