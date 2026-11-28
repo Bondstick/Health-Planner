@@ -372,38 +372,43 @@ function Chart({
   optHigh: number;
   unit: string;
 }) {
+  // Fixed drawing area; the SVG scales to the card's full width.
   const W = 340;
-  const H = 200;
-  const P = 28;
+  const H = 300;
+  const PX = 18; // left/right inset inside the frame
+  const TOP = 26; // room for value labels above the top dot
+  const BOT = 30; // room for year labels below the frame
   const values = history.map((h) => h.value);
-  const yMin = Math.min(low, ...values, optLow) * 0.95;
+  const yMin = Math.min(low, ...values, optLow) * 0.9;
   const yMax = Math.max(high, ...values, optHigh) * 1.05;
-  const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, history.length - 1);
-  const y = (v: number) => H - P - ((v - yMin) / (yMax - yMin)) * (H - 2 * P);
+  const plotW = W - 2 * PX;
+  const plotH = H - TOP - BOT;
+  const x = (i: number) => PX + (i * plotW) / Math.max(1, history.length - 1);
+  const y = (v: number) => TOP + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
   const points = history.map((h, i) => `${x(i)},${y(h.value)}`).join(" ");
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Trend chart in ${unit}`}>
-      <rect x={P} y={y(high)} width={W - 2 * P} height={Math.max(0, y(low) - y(high))} className="ref-band" />
-      <rect x={P} y={y(optHigh)} width={W - 2 * P} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
+      <rect x={PX} y={TOP} width={plotW} height={plotH} className="plot-frame" />
+      <rect x={PX} y={y(high)} width={plotW} height={Math.max(0, y(low) - y(high))} className="ref-band" />
+      <rect x={PX} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
       <polyline points={points} className="line" fill="none" />
       {history.map((h, i) => {
         const s = statusOf(h.value, low, high);
         const cls = s === "In range" ? "dot ok" : s === "Near edge" ? "dot watch" : "dot out";
-        return <circle key={h.reportDate + h.clinicName} cx={x(i)} cy={y(h.value)} r={4} className={cls} />;
+        return <circle key={h.reportDate + h.clinicName} cx={x(i)} cy={y(h.value)} r={4.5} className={cls} />;
       })}
       {history.map((h, i) => (
-        <text key={"v" + h.reportDate + h.clinicName} x={x(i)} y={y(h.value) - 8} textAnchor="middle" className="point-label">
+        <text key={"v" + h.reportDate + h.clinicName} x={x(i)} y={y(h.value) - 9} textAnchor="middle" className="point-label">
           {h.value}
         </text>
       ))}
       {history.map((h, i) => {
-        const yr = h.reportDate.slice(2, 4);
         const firstOfYear = i === 0 || history[i - 1].reportDate.slice(0, 4) !== h.reportDate.slice(0, 4);
         if (!firstOfYear) return null;
         return (
-          <text key={"y" + h.reportDate} x={x(i)} y={H - 6} textAnchor="middle" className="axis">
-            {"\u2019" + yr}
+          <text key={"y" + h.reportDate} x={x(i)} y={H - 10} textAnchor="middle" className="axis">
+            {"’" + h.reportDate.slice(2, 4)}
           </text>
         );
       })}
