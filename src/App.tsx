@@ -609,7 +609,7 @@ function ReportImport({ onSave }: { onSave: (rows: Result[]) => void }) {
 
   return (
     <div className="card report-card">
-      <h2>Paste a report</h2>
+      <h2>Import a lab report from text</h2>
       {questions.length === 0 && !ready && (
         <>
           <p className="muted">Paste the text of a lab report. The app asks about anything missing before it builds the table. Use fictional text only in this demo: the text is sent to the AI service.</p>
