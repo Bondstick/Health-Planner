@@ -93,3 +93,17 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .trend-card h2 { font-size: 16px; margin: 0 0 8px; }
 .trend-card ul { margin: 0; padding-left: 18px; }
 .trend-card li { margin-bottom: 8px; font-size: 14px; }
+
+.marker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.marker-head h1 {
+  margin: 0;
+}
+.marker-head .muted {
+  margin: 0;
+}

@@ -358,8 +358,10 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
   return (
     <section>
       <button className="link" onClick={onBack}>← Back</button>
-      <h1>{m.name}</h1>
-      <p className="muted">{last.value} {m.unit} · {last.reportDate}</p>
+      <div className="marker-head">
+        <h1>{m.name}</h1>
+        <p className="muted">{last.value} {m.unit} · {last.reportDate}</p>
+      </div>
 
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
