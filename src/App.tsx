@@ -398,8 +398,8 @@ function Chart({
         <rect x={x(outStart) - 10} y={TOP} width={PX + plotW - (x(outStart) - 10)} height={plotH} className="out-zone" />
       )}
       <rect x={PX} y={y(high)} width={plotW} height={Math.max(0, y(low) - y(high))} className="ref-band" />
-      <text x={PX + 6} y={y(low) - 6} className="zone-label">Normal range {low}–{high}</text>
       <rect x={PX} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
+      <text x={PX + 6} y={y(low) - 6} className="zone-label">Normal range {low}–{high}</text>
       <polyline points={points} className="line" fill="none" />
       {history.map((h, i) => {
         const s = statusOf(h.value, low, high);
