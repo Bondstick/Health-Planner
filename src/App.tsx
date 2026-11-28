@@ -176,10 +176,6 @@ function Home({
 
   return (
     <section>
-      <h1>{name || "Your results"}</h1>
-      {(profile.age || profile.gender) && (
-        <p className="muted">{[profile.age && `${profile.age} years old`, profile.gender].filter(Boolean).join(" · ")}</p>
-      )}
 
       <input
         className="search"
