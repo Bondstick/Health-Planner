@@ -78,3 +78,5 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .dot.watch { fill: #d8961e; }
 .dot.out { fill: #c2410c; }
 .point-label { font-size: 12px; fill: #1f2933; font-weight: 600; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.profile-pill { background: #eef1f4; border-radius: 999px; padding: 6px 12px; font-size: 14px; color: #1f2933; white-space: nowrap; }

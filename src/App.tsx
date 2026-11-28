@@ -45,6 +45,11 @@ export default function App() {
     <div className="app">
       <header className="top">
         <span className="brand">Personal Health Planner</span>
+        {(profile.name || profile.age || profile.gender) && (
+          <span className="profile-pill">
+            {[profile.name, profile.age && `${profile.age}`, profile.gender].filter(Boolean).join(", ")}
+          </span>
+        )}
       </header>
 
       <main className="content">
