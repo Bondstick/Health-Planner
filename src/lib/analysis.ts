@@ -45,17 +45,19 @@ export function radarFlags(results: Result[]): RadarFlag[] {
   for (const m of MARKERS) {
     const h = historyFor(results, m.name);
     if (h.length < 3) continue;
+    // Compare the oldest and newest of the last three results.
     const last3 = h.slice(-3).map((r) => r.value);
-    const rising = last3[0] < last3[1] && last3[1] < last3[2];
-    const falling = last3[0] > last3[1] && last3[1] > last3[2];
+    const rising = last3[2] > last3[0];
+    const falling = last3[2] < last3[0];
     if (!rising && !falling) continue;
     const latestResult = h[h.length - 1];
     const s = statusOf(latestResult.value, m.referenceLow, m.referenceHigh);
-    if (s !== "Near edge") continue;
-    const edge = rising ? "upper" : "lower";
+    if (s === "In range") continue;
+    // Name the limit the latest value is closest to, so the wording matches the number.
+    const edge = latestResult.value > (m.referenceLow + m.referenceHigh) / 2 ? "upper" : "lower";
     flags.push({
       markerName: m.name,
-      reason: `${m.name} has ${rising ? "risen" : "fallen"} for 3 reports and is near the ${edge} limit.`,
+      reason: `${m.name} has ${rising ? "risen" : "fallen"} over its last 3 reports and is close to or beyond the ${edge} limit.`,
     });
   }
   return flags.slice(0, 3);
