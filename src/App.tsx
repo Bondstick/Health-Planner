@@ -699,6 +699,16 @@ function Demo({
   return (
     <section>
       <h1>Demo data</h1>
+      <div className="card how-card">
+        <h2>How this works</h2>
+        <ul>
+          <li><strong>What it does:</strong> brings lab results from several clinics into one view, shows trends for each marker, flags markers near or beyond a limit, and prepares questions for a visit.</li>
+          <li><strong>AI note:</strong> the trend note is written by Google Gemini from the numbers shown in the app. Lifestyle links are based on fictional sample data and show patterns, not causes.</li>
+          <li><strong>Fictional data:</strong> all lab results, medications and lifestyle values in this demo are made up.</li>
+          <li><strong>Not medical advice:</strong> optimal ranges are placeholders. Check results with your doctor or lab report.</li>
+          <li><strong>Next:</strong> import real reports from a file, add medications in the app, and sync records from a patient portal.</li>
+        </ul>
+      </div>
       <div className="card">
         <label>Name
           <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Robert" />
