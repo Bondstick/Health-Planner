@@ -129,7 +129,7 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 
 
 @media print {
-  .top, .bottom-nav, .no-print, .notice, .search { display: none !important; }
+  .top, .bottom-nav, .no-print, .notice, .search, .btn { display: none !important; }
   body, .app { background: #fff; }
   .app { max-width: none; min-height: 0; }
   .content { padding: 0; }
