@@ -264,7 +264,13 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
     { markerName: MARKERS[0].name, value: "" },
   ]);
 
-  const valid = reportDate && clinicName && rows.some((r) => r.value !== "");
+  const hasValue = rows.some((r) => r.value !== "");
+  const valid = Boolean(reportDate && clinicName && hasValue);
+  const missing = [
+    !reportDate && "a report date",
+    !clinicName && "a clinic or lab name",
+    !hasValue && "at least one value",
+  ].filter(Boolean) as string[];
 
   function save() {
     const out: Result[] = rows
@@ -318,6 +324,9 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
           </button>
           <button className="btn" disabled={!valid} onClick={save}>Save report</button>
         </div>
+        {!valid && (
+          <p className="note">To save, add {missing.join(", ")}.</p>
+        )}
       </div>
     </section>
   );
