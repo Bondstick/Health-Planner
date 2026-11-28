@@ -381,7 +381,6 @@ function Chart({
   const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, history.length - 1);
   const y = (v: number) => H - P - ((v - yMin) / (yMax - yMin)) * (H - 2 * P);
   const points = history.map((h, i) => `${x(i)},${y(h.value)}`).join(" ");
-  const years = [...new Set(history.map((h) => h.reportDate.slice(0, 4)))];
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Trend chart in ${unit}`}>
@@ -393,15 +392,19 @@ function Chart({
         const cls = s === "In range" ? "dot ok" : s === "Near edge" ? "dot watch" : "dot out";
         return <circle key={h.reportDate + h.clinicName} cx={x(i)} cy={y(h.value)} r={4} className={cls} />;
       })}
-      {history.length > 0 && (
-        <text x={x(history.length - 1)} y={y(values[values.length - 1]) - 9} textAnchor="middle" className="point-label">
-          {values[values.length - 1]}
+      {history.map((h, i) => (
+        <text key={"v" + h.reportDate + h.clinicName} x={x(i)} y={y(h.value) - 8} textAnchor="middle" className="point-label">
+          {h.value}
         </text>
-      )}
-      {years.map((yr) => {
-        const idx = history.findIndex((h) => h.reportDate.startsWith(yr));
+      ))}
+      {history.map((h, i) => {
+        const yr = h.reportDate.slice(2, 4);
+        const firstOfYear = i === 0 || history[i - 1].reportDate.slice(0, 4) !== h.reportDate.slice(0, 4);
+        if (!firstOfYear) return null;
         return (
-          <text key={yr} x={x(idx)} y={H - 6} textAnchor="middle" className="axis">{yr}</text>
+          <text key={"y" + h.reportDate} x={x(i)} y={H - 6} textAnchor="middle" className="axis">
+            {"\u2019" + yr}
+          </text>
         );
       })}
     </svg>
