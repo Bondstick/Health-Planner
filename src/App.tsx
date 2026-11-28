@@ -14,6 +14,9 @@ import {
   doctorQuestions,
 } from "./lib/analysis";
 import { answer, DISCLAIMER } from "./lib/chat";
+import { correlation, parseLifestyle, trajectory } from "./lib/trends";
+import lifestyleCsv from "./data/lifestyle_sample.csv?raw";
+const LIFESTYLE = parseLifestyle(lifestyleCsv);
 
 type Tab = "home" | "add" | "visit" | "ask" | "demo";
 
@@ -317,6 +320,22 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
           <Chart history={chartHistory} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
         </div>
       )}
+
+      {view === "graph" && (() => {
+        const traj = trajectory(history, m);
+        const zone = correlation(history, m, LIFESTYLE, "zone2", "zone-2 cardio minutes per week");
+        const fib = correlation(history, m, LIFESTYLE, "fiber", "fiber grams per day");
+        return (
+          <div className="trend-card">
+            <h2>AI Trend Intelligence</h2>
+            <ul>
+              <li><strong>Trajectory:</strong> {traj ?? "Not enough readings in the last three years."}</li>
+              <li><strong>Correlations:</strong> {zone ?? "Not enough matching data."} {fib ?? ""}</li>
+              <li><strong>Actionable:</strong> Plain-language advice will appear here once an AI model is connected.</li>
+            </ul>
+          </div>
+        );
+      })()}
 
       {view === "table" && (
         <div className="card">

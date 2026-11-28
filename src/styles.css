@@ -89,3 +89,7 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .chart-sub { font-size: 14px; color: #6b7785; margin: 0 4px 4px; }
 .zone-label { font-size: 11px; fill: #3c6e9e; }
 .out-zone { fill: rgba(194, 65, 12, 0.08); }
+.trend-card { border: 1px solid #e4e8ec; border-radius: 14px; padding: 14px; margin: 12px 0; background: #fff; }
+.trend-card h2 { font-size: 16px; margin: 0 0 8px; }
+.trend-card ul { margin: 0; padding-left: 18px; }
+.trend-card li { margin-bottom: 8px; font-size: 14px; }
