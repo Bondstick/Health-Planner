@@ -612,7 +612,7 @@ function ReportImport({ onSave }: { onSave: (rows: Result[]) => void }) {
       <h2>Import a lab report from text</h2>
       {questions.length === 0 && !ready && (
         <>
-          <p className="muted">Paste the text of a lab report. The app asks about anything missing before it builds the table. Use fictional text only in this demo: the text is sent to the AI service.</p>
+          <p className="muted">Paste the text of a lab report, for example: "LDL 120 mg/dL on 11/28/2026 at Ridge Clinic". The app asks about anything missing before it builds the table. Use fictional text only in this demo: the text is sent to the AI service.</p>
           <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste report text here" aria-label="Report text" />
           <button className="btn" disabled={busy || !text.trim()} onClick={() => call([])}>
             {busy ? "Reading…" : "Read report"}
