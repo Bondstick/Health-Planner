@@ -48,7 +48,7 @@ export function answer(question: string, results: Result[]): string {
     // Optimal question: answer both badges, in the same words the screen uses.
     if (/optimal|ideal|good|healthy|normal|range/.test(q)) {
       const s = statusOf(last.value, named.referenceLow, named.referenceHigh);
-      return `Your latest ${named.name} is ${last.value} ${named.unit} on ${last.reportDate}.\nLab range: ${s}.\nOptimal range: ${optimalLabel(last.value, named)}.\nThe optimal range is a placeholder, not clinical guidance.`;
+      return `${named.name}: ${last.value} ${named.unit} (${last.reportDate})\nLab range: ${s}\nOptimal (placeholder): ${optimalLabel(last.value, named).replace(" optimal range", "").replace("Within", "Within").replace("Above", "Above")}`;
     }
 
     // Meaning question
