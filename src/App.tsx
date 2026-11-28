@@ -32,7 +32,7 @@ export default function App() {
   const [profile, setProfile] = useState<Profile>(() => loadProfile());
   const name = profile.name;
   const [notice, setNotice] = useState<string | null>(() =>
-    autoLoaded ? "Sample data loaded automatically. You can clear it under Demo data." : null,
+    autoLoaded ? "Sample data loaded automatically. You can clear it under Settings." : null,
   );
 
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
