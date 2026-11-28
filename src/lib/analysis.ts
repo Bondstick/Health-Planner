@@ -57,7 +57,7 @@ export function radarFlags(results: Result[]): RadarFlag[] {
     const edge = latestResult.value > (m.referenceLow + m.referenceHigh) / 2 ? "upper" : "lower";
     flags.push({
       markerName: m.name,
-      reason: `${m.name} has ${rising ? "risen" : "fallen"} over its last 3 reports and is close to or beyond the ${edge} limit.`,
+      reason: `${m.name}: ${rising ? "rising" : "falling"}, near ${edge} limit`,
     });
   }
   return flags.slice(0, 3);
