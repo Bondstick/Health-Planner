@@ -35,6 +35,8 @@ export default async function handler(req, res) {
     "- Match a test to a known marker only when its name clearly refers to that marker. Put any other test name in \"skipped\".",
     "- A report date (YYYY-MM-DD) and a clinic or lab name are needed. If either is missing or unclear, return status \"needs_info\" with up to 3 short questions asking for it.",
     "- Never ask for a value of a marker that is not in the report text. Leave it out of rows.",
+    "- Convert any date in the report to YYYY-MM-DD, for example 11/28/2026 or Nov 28, 2026 becomes 2026-11-28. Only ask for the date if no day, month or year can be read. If the year is missing, use 2026.",
+    "- Never ask the user to reformat a date or a clinic name. Only ask when the information is absent.",
     "- Never ask about units. Always use the known unit for each marker, whatever the report says.",
     "- Use the user's answers below to fill in what is missing. Do not ask again for anything they have answered.",
     "- Do not interpret results, diagnose, or recommend any treatment.",
