@@ -12,7 +12,7 @@ body {
 .content { flex: 1; padding: 16px; padding-bottom: 96px; }
 h1 { font-size: 24px; margin: 4px 0 16px; }
 h2 { font-size: 17px; margin: 0 0 8px; }
-.card { border: 1px solid #e4e8ec; border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+.card { background: #fff; border: 1px solid #e4e8ec; border-radius: 14px; padding: 14px; margin-bottom: 14px; }
 .watch { background: #fff7e6; border-color: #f2c96d; margin-top: 20px; padding: 10px; }
 .watch h2 { margin: 0 4px 6px; }
 .watch-item { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; font: inherit; font-size: 15px; font-weight: 600; min-height: 0; cursor: pointer; }
@@ -139,3 +139,6 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .ask-form { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
 .ask-form textarea { width: 100%; min-height: 64px; padding: 12px; border: 1px solid #c9d1d9; border-radius: 10px; font: inherit; background: #fff; resize: vertical; }
 .ask-form .btn { width: 100%; }
+
+.visit-summary h2 { margin-bottom: 6px; }
+.summary-text { white-space: pre-line; font-size: 15px; line-height: 1.5; margin: 0 0 8px; }

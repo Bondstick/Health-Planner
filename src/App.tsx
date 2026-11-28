@@ -605,6 +605,82 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
   );
 }
 
+function VisitSummary({ results, questions }: { results: Result[]; questions: string[] }) {
+  const cacheKey = (() => {
+    const dates = results.map((r) => r.reportDate).sort();
+    return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}`;
+  })();
+  const [text, setText] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(cacheKey);
+    } catch {
+      return null;
+    }
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function generate() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const markers = MARKERS.flatMap((m) => {
+        const last = latest(results, m.name);
+        if (!last) return [];
+        return [{
+          name: m.name,
+          unit: m.unit,
+          latest: last.value,
+          date: last.reportDate,
+          low: m.referenceLow,
+          high: m.referenceHigh,
+          status: statusOf(last.value, m.referenceLow, m.referenceHigh),
+          trend: trajectory(historyFor(results, m.name), m),
+        }];
+      });
+      const res = await fetch("/api/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          markers,
+          medications: SAMPLE_MEDICATIONS.map((d: Medication) => ({ name: d.name, dose: d.dose, startDate: d.startDate })),
+          questions: questions.slice(0, 20),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.summary) throw new Error(data.error || "Could not generate");
+      setText(data.summary);
+      try {
+        localStorage.setItem(cacheKey, data.summary);
+      } catch {
+        // Storage blocked: the summary still shows for this visit.
+      }
+    } catch (e) {
+      setErr(`Could not generate right now (${(e as Error).message}).`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card visit-summary">
+      <h2>AI visit summary</h2>
+      {text ? (
+        <p className="summary-text">{text}</p>
+      ) : (
+        <>
+          <p className="muted">Turns your results, medications and questions into one page to bring to the appointment.</p>
+          <button className="btn" onClick={generate} disabled={busy}>
+            {busy ? "Drafting…" : "Draft visit summary"}
+          </button>
+          {err && <p className="muted">{err}</p>}
+        </>
+      )}
+      <p className="muted small">AI-written from your data. Check every point with your doctor.</p>
+    </div>
+  );
+}
+
 function VisitPrep({ results }: { results: Result[] }) {
   const items = visitPrepItems(results);
   const text = items
@@ -618,6 +694,7 @@ function VisitPrep({ results }: { results: Result[] }) {
     <section>
       <h1>Visit prep</h1>
       <MedicationsCard meds={SAMPLE_MEDICATIONS} />
+      <VisitSummary results={results} questions={items.flatMap((i) => i.questions)} />
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (
         <div className="card" key={i.marker.name}>
