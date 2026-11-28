@@ -243,8 +243,8 @@ function RangeBar({ value, low, high, tone }: { value: number; low: number; high
   const pct = (x: number) => ((x - lo) / span) * 100;
   return (
     <span className="range-bar" aria-hidden="true">
-      <span className="range-normal" style={{ left: `${pct(low)}%`, width: `${pct(high) - pct(low)}%` }} />
-      <span className={`range-dot ${tone}`} style={{ left: `${pct(value)}%` }} />
+      <span className="range-normal" style={{ bottom: `${pct(low)}%`, height: `${pct(high) - pct(low)}%` }} />
+      <span className={`range-dot ${tone}`} style={{ bottom: `${pct(value)}%` }} />
     </span>
   );
 }
