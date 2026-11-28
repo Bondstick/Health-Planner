@@ -21,6 +21,7 @@ export default function App() {
   const [results, setResults] = useState<Result[]>(() => loadResults());
   const [tab, setTab] = useState<Tab>("home");
   const [openMarker, setOpenMarker] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     saveResults(results);
@@ -33,6 +34,11 @@ export default function App() {
       </header>
 
       <main className="content">
+        {notice && (
+          <p className="notice" role="status" onClick={() => setNotice(null)}>
+            {notice} <span className="dismiss">Tap to dismiss</span>
+          </p>
+        )}
         {tab === "home" &&
           (openMarker ? (
             <MarkerDetail
@@ -56,11 +62,17 @@ export default function App() {
         {tab === "demo" && (
           <Demo
             onLoad={() => {
-              setResults(loadSample());
+              const sample = loadSample();
+              setResults(sample);
+              const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
+              setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
               setOpenMarker(null);
               setTab("home");
             }}
-            onClear={() => setResults([])}
+            onClear={() => {
+              setResults([]);
+              setNotice("All data cleared.");
+            }}
           />
         )}
       </main>
