@@ -23,6 +23,12 @@ export default function App() {
   const [openMarker, setOpenMarker] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Switching tabs clears the banner, so it can't shift the buttons under a tap.
+  function go(next: Tab) {
+    setNotice(null);
+    setTab(next);
+  }
+
   useEffect(() => {
     saveResults(results);
   }, [results]);
@@ -78,11 +84,11 @@ export default function App() {
       </main>
 
       <nav className="bottom-nav" aria-label="Main">
-        <NavButton label="Home" active={tab === "home"} onClick={() => { setTab("home"); setOpenMarker(null); }} />
-        <NavButton label="Add results" active={tab === "add"} onClick={() => setTab("add")} />
-        <NavButton label="Visit prep" active={tab === "visit"} onClick={() => setTab("visit")} />
-        <NavButton label="Ask" active={tab === "ask"} onClick={() => setTab("ask")} />
-        <NavButton label="Demo data" active={tab === "demo"} onClick={() => setTab("demo")} />
+        <NavButton label="Home" active={tab === "home"} onClick={() => { go("home"); setOpenMarker(null); }} />
+        <NavButton label="Add results" active={tab === "add"} onClick={() => go("add")} />
+        <NavButton label="Visit prep" active={tab === "visit"} onClick={() => go("visit")} />
+        <NavButton label="Ask" active={tab === "ask"} onClick={() => go("ask")} />
+        <NavButton label="Demo data" active={tab === "demo"} onClick={() => go("demo")} />
       </nav>
     </div>
   );
