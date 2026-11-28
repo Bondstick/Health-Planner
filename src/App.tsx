@@ -669,12 +669,19 @@ function Ask({ results }: { results: Result[] }) {
             <p className="a">{entry.a}</p>
           </div>
         ))}
-        <div className="row">
-          <input
+        <div className="ask-form">
+          <textarea
+            rows={2}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && send()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
             placeholder="Ask a question"
+            aria-label="Ask a question"
           />
           <button className="btn" onClick={send}>Send</button>
         </div>

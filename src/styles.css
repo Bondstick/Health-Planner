@@ -136,3 +136,7 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
   .content { padding: 0; }
   .card { break-inside: avoid; }
 }
+
+.ask-form { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.ask-form textarea { width: 100%; min-height: 64px; padding: 12px; border: 1px solid #c9d1d9; border-radius: 10px; font: inherit; background: #fff; resize: vertical; }
+.ask-form .btn { width: 100%; }
