@@ -4,7 +4,8 @@
 // Returns { status: "needs_info", questions } or { status: "ready", reportDate, clinicName, rows, skipped }.
 
 const MAX_TEXT = 8000;
-const KNOWN = ["HbA1c", "LDL cholesterol", "ALT", "Vitamin D"];
+const KNOWN_UNITS = { HbA1c: "%", "LDL cholesterol": "mg/dL", ALT: "U/L", "Vitamin D": "ng/mL" };
+const KNOWN = Object.keys(KNOWN_UNITS);
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
     "- Use only values written in the report text. Never guess, estimate or calculate a value.",
     "- Match a test to a known marker only when its name clearly refers to that marker. Put any other test name in \"skipped\".",
     "- A report date (YYYY-MM-DD) and a clinic or lab name are needed. If either is missing or unclear, return status \"needs_info\" with up to 3 short questions asking for it.",
-    "- If a unit in the report differs from the known unit, ask the user about it in a question.",
+    "- Never ask about units. Always use the known unit for each marker, whatever the report says.",
     "- Use the user's answers below to fill in what is missing. Do not ask again for anything they have answered.",
     "- Do not interpret results, diagnose, or recommend any treatment.",
     "- Respond with JSON only, in one of these shapes:",
@@ -91,7 +92,7 @@ export default async function handler(req, res) {
     const rows = (Array.isArray(parsed.rows) ? parsed.rows : [])
       .filter((r) => r && KNOWN.includes(r.markerName) && typeof r.value === "number" && Number.isFinite(r.value))
       .slice(0, 20)
-      .map((r) => ({ markerName: r.markerName, value: r.value, unit: typeof r.unit === "string" ? r.unit.slice(0, 20) : "" }));
+      .map((r) => ({ markerName: r.markerName, value: r.value, unit: KNOWN_UNITS[r.markerName] }));
     const skipped = (Array.isArray(parsed.skipped) ? parsed.skipped : [])
       .filter((s) => typeof s === "string")
       .slice(0, 20)
