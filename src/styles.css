@@ -116,6 +116,7 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
   font-size: 12px;
   font-weight: 700;
   margin: 8px 0 0;
+  text-align: center;
 }
 
 .meds-card h2 { margin-bottom: 6px; }
