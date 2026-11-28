@@ -1,5 +1,7 @@
-// Medication list for the demo. All entries are fictional placeholders.
-// Reference only: it is not medical advice and should be checked with a pharmacist or doctor.
+// Medication list for the demo, read from src/data/medications_sample.csv.
+// All entries are fictional placeholders. Reference only: not medical advice.
+import medicationsCsv from "../data/medications_sample.csv?raw";
+
 export type Medication = {
   name: string;
   dose: string;
@@ -7,7 +9,17 @@ export type Medication = {
   prescriber: string;
 };
 
-export const SAMPLE_MEDICATIONS: Medication[] = [
-  { name: "Sample medication A", dose: "500 mg, once a day", startDate: "2022-05-15", prescriber: "Clinic A (sample)" },
-  { name: "Sample supplement B", dose: "1000 IU, once a day", startDate: "2024-11-15", prescriber: "Self-reported (sample)" },
-];
+// Columns: name,dose,start_date,prescriber (no commas inside values).
+export function parseMedications(csv: string): Medication[] {
+  const [header, ...lines] = csv.trim().split(/\r?\n/);
+  const cols = header.split(",").map((c) => c.trim());
+  const idx = (k: string) => cols.indexOf(k);
+  return lines
+    .filter((l) => l.trim() !== "")
+    .map((l) => {
+      const f = l.split(",").map((v) => v.trim());
+      return { name: f[idx("name")], dose: f[idx("dose")], startDate: f[idx("start_date")], prescriber: f[idx("prescriber")] };
+    });
+}
+
+export const SAMPLE_MEDICATIONS: Medication[] = parseMedications(medicationsCsv);
