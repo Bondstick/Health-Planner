@@ -804,9 +804,14 @@ function FiveYearStory({ results }: { results: Result[] }) {
       {story ? (
         <>
           <p className="summary-text">{story}</p>
-          <button className="btn secondary" disabled={busy} onClick={build}>
-            {busy ? "Building…" : "Build again"}
-          </button>
+          <div className="row">
+            <button className="btn secondary" disabled={busy} onClick={build}>
+              {busy ? "Building…" : "Build again"}
+            </button>
+            <button className="btn secondary" disabled={busy} onClick={() => { try { localStorage.removeItem(cacheKey); } catch { /* storage blocked */ } setStory(null); }}>
+              Remove story
+            </button>
+          </div>
         </>
       ) : (
         <>
