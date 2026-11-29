@@ -37,7 +37,7 @@ h2 { font-size: 17px; margin: 0 0 8px; }
 label { display: block; font-size: 14px; color: #3c4854; margin-bottom: 10px; }
 input, select { display: block; width: 100%; margin-top: 4px; padding: 12px; min-height: 44px; border: 1px solid #c9d1d9; border-radius: 10px; font: inherit; background: #fff; }
 .muted, small { color: #6b7785; }
-.notice { background: #e3f2fb; color: #1d5fb8; border-radius: 10px; padding: 12px; margin: 0 0 14px; cursor: pointer; }
+.notice { position: fixed; left: 50%; transform: translateX(-50%); bottom: 76px; width: calc(100% - 24px); max-width: 396px; z-index: 20; box-sizing: border-box; background: #e3f2fb; color: #1d5fb8; border-radius: 10px; padding: 12px; margin: 0; box-shadow: 0 4px 14px rgba(0,0,0,0.12); cursor: pointer; }
 .dismiss { font-size: 12px; color: #4a6f96; display: block; margin-top: 4px; }
 .note, .disclaimer { font-size: 13px; color: #6b7785; margin-top: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
