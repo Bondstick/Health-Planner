@@ -198,10 +198,10 @@ function Home({
 
       <input
         className="search"
-        placeholder="Search markers"
+        placeholder="Search key metrics"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        aria-label="Search markers"
+        aria-label="Search key metrics"
       />
 
       <div className="synced">
