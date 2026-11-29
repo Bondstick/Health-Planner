@@ -16,7 +16,7 @@ h2 { font-size: 17px; margin: 0 0 8px; }
 .card.watch { background: #fff7e6; border-color: #f2c96d; margin-top: 20px; padding: 10px 12px; }
 .metric-value.watch { background: #fff7e6; border-radius: 10px; padding: 10px; }
 .watch h2 { margin: 0 0 2px; }
-.watch-item { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; font: inherit; font-size: 15px; font-weight: 700; min-height: 0; cursor: pointer; }
+.watch-item { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; font: inherit; font-size: 15px; font-weight: 400; min-height: 0; cursor: pointer; }
 .watch-item::before { content: "• "; }
 .watch-item:last-child { margin-bottom: 0; }
 .marker-row { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; background: #fff; border: 1px solid #e4e8ec; border-radius: 14px; padding: 14px; margin-bottom: 10px; font: inherit; min-height: 64px; cursor: pointer; }
