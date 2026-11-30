@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, type User } from "firebase/auth";
 import { MARKERS, allMarkers, findMarker, markerFor, rangeLabel } from "./lib/markers";
-import { isOnlySample, loadSample, mergeResults } from "./lib/storage";
+import { isOnlySample, mergeResults } from "./lib/storage";
 import {
   deleteAllCloudData,
-  deleteAllCloudMedications,
   deleteCloudMedication,
   loadCloudMedications,
   saveCloudMedication,
@@ -37,7 +36,7 @@ import { PdfImport } from "./PdfImport";
 import { ImportReview } from "./ImportReview";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 
-type Tab = "home" | "add" | "visit" | "ask" | "demo";
+type Tab = "home" | "add" | "visit" | "ask" | "settings";
 
 export default function App({
   user,
@@ -105,20 +104,6 @@ export default function App({
     onRetry: () => setMedsAttempt((n) => n + 1),
   };
 
-  function loadSampleData() {
-    try {
-      const sample = loadSample();
-      if (sample.length === 0) throw new Error("the sample file is empty");
-      setResults(sample);
-      const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
-      setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
-      setOpenMarker(null);
-      setTab("home");
-    } catch (err) {
-      setNotice(`Could not load the sample data: ${(err as Error).message}`);
-    }
-  }
-
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
     setNotice(null);
@@ -163,13 +148,13 @@ export default function App({
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} onLoadSample={loadSampleData} />
+            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} />
           ))}
         {tab === "add" && (
           <AddResults
             existing={results}
             onSave={(rows) => {
-              // The first real import replaces the demo sample instead of mixing with it.
+              // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
               // Merge by marker and date; results already saved are skipped.
               const merged = mergeResults(replaceSample ? [] : results, rows);
@@ -177,7 +162,7 @@ export default function App({
               setNotice(
                 `Saved ${merged.added} ${merged.added === 1 ? "result" : "results"}` +
                   (merged.skipped ? `, skipped ${merged.skipped} already saved.` : ".") +
-                  (replaceSample ? " The sample data was removed. You can load it again under Settings." : ""),
+                  (replaceSample ? " The sample data was removed." : ""),
               );
               setTab("home");
             }}
@@ -185,8 +170,8 @@ export default function App({
         )}
         {tab === "visit" && <VisitPrep results={results} medications={medications} />}
         {tab === "ask" && <Ask results={results} />}
-        {tab === "demo" && (
-          <Demo
+        {tab === "settings" && (
+          <Settings
             profile={profile}
             user={user}
             onSignOut={onSignOut}
@@ -204,16 +189,10 @@ export default function App({
                 setNotice("Couldn't save your profile. Check your connection and try again.");
               }
             }}
-            onLoad={loadSampleData}
-            onClear={async () => {
+            resultCount={results.length}
+            onDeleteResults={() => {
               setResults([]);
-              try {
-                await deleteAllCloudMedications(user.uid);
-                setMeds([]);
-                setNotice("All data cleared.");
-              } catch {
-                setNotice("Results cleared, but your medications couldn't be removed. Check your connection and try again.");
-              }
+              setNotice("All your saved results were deleted.");
             }}
           />
         )}
@@ -224,7 +203,7 @@ export default function App({
         <NavButton label="Add results" active={tab === "add"} onClick={() => go("add")} />
         <NavButton label="Visit prep" active={tab === "visit"} onClick={() => go("visit")} />
         <NavButton label="Ask" active={tab === "ask"} onClick={() => go("ask")} />
-        <NavButton label="Settings" active={tab === "demo"} onClick={() => go("demo")} />
+        <NavButton label="Settings" active={tab === "settings"} onClick={() => go("settings")} />
       </nav>
     </div>
   );
@@ -254,7 +233,6 @@ function Home({
   medications,
   onOpen,
   onGoAdd,
-  onLoadSample,
 }: {
   results: Result[];
   name: string;
@@ -262,7 +240,6 @@ function Home({
   medications: MedicationsState;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
-  onLoadSample: () => void;
 }) {
   const [query, setQuery] = useState("");
 
@@ -273,11 +250,7 @@ function Home({
         <h1>Your health numbers</h1>
         <div className="card">
           <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
-          <div className="row">
-            <button className="btn" onClick={onGoAdd}>Import a PDF</button>
-            <button className="btn secondary" onClick={onLoadSample}>Load sample data</button>
-          </div>
-          <p className="muted small">Sample data is made up, for trying the app.</p>
+          <button className="btn" onClick={onGoAdd}>Import a PDF</button>
         </div>
         <MedicationsCard state={medications} />
       </section>
@@ -515,7 +488,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
         <p className="range-line">
           {range ? `Normal ${range}` : "No normal range on the report"}
           {!last.rangeText && range ? ` ${last.unit}` : ""}
-          {hasOptimal && ` · Optimal ${m.optimalLow}–${m.optimalHigh} ${m.unit} (demo value)`}
+          {hasOptimal && ` · Optimal ${m.optimalLow}–${m.optimalHigh} ${m.unit} (general guide, not from your lab)`}
         </p>
       )}
 
@@ -710,7 +683,7 @@ function ReportImport({ existing, onSave }: { existing: Result[]; onSave: (rows:
       <h2>Import a lab report from text</h2>
       {questions.length === 0 && !ready && (
         <>
-          <p className="muted">Paste the text of a lab report, for example: "LDL 120 on 11/28/2026 at Ridge Clinic". The app asks about anything missing before it builds the table. Use fictional text only in this demo: the text is sent to the AI service.</p>
+          <p className="muted">Paste the text of a lab report, for example: "LDL 120 on 11/28/2026 at Ridge Clinic". The app asks about anything missing before it builds the table. The text is sent to Google Gemini to read it, so remove your name and date of birth first.</p>
           <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste report text here" aria-label="Report text" />
           <button className="btn" disabled={busy || !text.trim()} onClick={() => call([])}>
             {busy ? "Reading…" : "Read report"}
@@ -1048,63 +1021,57 @@ function Ask({ results }: { results: Result[] }) {
   );
 }
 
-function Demo({
+function Settings({
   profile,
   user,
   onSignOut,
   onSaveProfile,
-  onLoad,
-  onClear,
+  resultCount,
+  onDeleteResults,
 }: {
   profile: Profile;
   user: User;
   onSignOut: () => Promise<void>;
   onSaveProfile: (p: Profile) => Promise<void>;
-  onLoad: () => void;
-  onClear: () => Promise<void>;
+  resultCount: number;
+  onDeleteResults: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const [draft, setDraft] = useState<Profile>(profile);
   return (
     <section>
       <h1>Settings</h1>
-      <div className="card how-card">
-        <h2>How this works</h2>
-        <ul>
-          <li><strong>What it does:</strong> brings lab results from several clinics into one view, shows trends for each marker, flags markers near or beyond a limit, and prepares questions for a visit.</li>
-          <li><strong>AI note:</strong> the trend note is written by Google Gemini from the numbers shown in the app. Lifestyle links are based on fictional sample data and show patterns, not causes.</li>
-          <li><strong>Your data:</strong> your profile, your medications and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
-          <li><strong>Sample data:</strong> the sample results and lifestyle values are made up.</li>
-          <li><strong>Not medical advice:</strong> optimal ranges are placeholders. Check results with your doctor or lab report.</li>
-          <li><strong>Next:</strong> add lifestyle in the app, and sync records from a patient portal.</li>
-        </ul>
-      </div>
       <div className="card">
         <h2>Profile</h2>
         <ProfileFields value={draft} onChange={setDraft} />
         <button className="btn secondary" onClick={() => onSaveProfile(draft)}>Save profile</button>
       </div>
-      <div className="card">
-        <p><strong>Sample data. Fictional values.</strong></p>
-        <p className="muted">16 reports from 2016 to 2026, from three clinics.</p>
-        <button className="btn" onClick={onLoad}>Load sample data</button>
-      </div>
-      <div className="card">
-        {!confirming ? (
-          <button className="btn secondary" onClick={() => setConfirming(true)}>Clear all data</button>
-        ) : (
-          <div className="row">
-            <button className="btn danger" onClick={() => { onClear(); setConfirming(false); }}>Yes, clear everything</button>
-            <button className="btn secondary" onClick={() => setConfirming(false)}>Cancel</button>
-          </div>
-        )}
-      </div>
       <AccountCard user={user} onSignOut={onSignOut} />
+      <DataCard user={user} resultCount={resultCount} onDeleteResults={onDeleteResults} />
+      <div className="card how-card">
+        <h2>About</h2>
+        <ul>
+          <li><strong>What it does:</strong> brings lab results from several clinics into one view, shows trends for each marker, flags markers near or beyond a limit, and prepares questions for a visit.</li>
+          <li><strong>Your data:</strong> your profile, your medications and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
+          <li><strong>AI note:</strong> trend notes are written by Google Gemini from the numbers shown in the app. Lifestyle links still use made-up sample data and show patterns, not causes.</li>
+          <li><strong>Not medical advice:</strong> optimal ranges are general guides. Check results with your doctor or lab report.</li>
+        </ul>
+      </div>
     </section>
   );
 }
 
 function AccountCard({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
+  return (
+    <div className="card">
+      <h2>Account</h2>
+      <p className="muted">Logged in as {user.email}</p>
+      <button className="btn secondary" onClick={() => onSignOut()}>Log out</button>
+    </div>
+  );
+}
+
+function DataCard({ user, resultCount, onDeleteResults }: { user: User; resultCount: number; onDeleteResults: () => void }) {
+  const [confirmingResults, setConfirmingResults] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1126,9 +1093,19 @@ function AccountCard({ user, onSignOut }: { user: User; onSignOut: () => Promise
 
   return (
     <div className="card">
-      <h2>Account</h2>
-      <p className="muted">Logged in as {user.email}</p>
-      <button className="btn secondary" onClick={() => onSignOut()}>Log out</button>
+      <h2>Your data</h2>
+      <p className="muted">{resultCount} {resultCount === 1 ? "result" : "results"} saved to your account.</p>
+      {!confirmingResults ? (
+        <button className="btn secondary" disabled={resultCount === 0} onClick={() => setConfirmingResults(true)}>Delete all my results</button>
+      ) : (
+        <div>
+          <p>This permanently deletes every saved result from your account. Your profile and login stay. It can't be undone.</p>
+          <div className="row">
+            <button className="btn danger" onClick={() => { onDeleteResults(); setConfirmingResults(false); }}>Yes, delete my results</button>
+            <button className="btn secondary" onClick={() => setConfirmingResults(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
       {!deleting ? (
         <button className="link danger-link" onClick={() => setDeleting(true)}>Delete my account</button>
       ) : (
