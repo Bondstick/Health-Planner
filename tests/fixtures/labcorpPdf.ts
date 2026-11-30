@@ -31,3 +31,29 @@ export async function makeLabcorpPdf(): Promise<Uint8Array> {
   t("Alternate Control Number:", 402, 310); t("777123456XY0001", 402, 299);
   return doc.save();
 }
+
+// A made-up MyLabcorp "Trends" page: title, latest result, and a Table View
+// with Date | Result | Reference Interval | Unit and Low badges near the date.
+export async function makeLabcorpTrendsPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([612, 792]).drawText("Ask a Question", { x: 64, y: 40, size: 8, font });
+  const page = doc.addPage([612, 792]);
+  const t = (s: string, x: number, y: number, size = 8) => page.drawText(s, { x, y, size, font });
+  t("Ferritin Trends", 26, 738, 14); t("Patient: Jane Doe", 462, 737);
+  t("Ferritin", 37, 608); t("Latest Result", 37, 585); t(":", 93, 585); t("150 ng/mL", 97, 585);
+  t("Table View", 333, 542);
+  t("Date", 43, 520); t("Result", 168, 520); t("Reference Interval", 257, 520); t("Unit", 346, 520);
+  const rows: [string, string, string, string?][] = [
+    ["11/14/2026", "150", "30-400"],
+    ["08/07/2026", "25", "30-400", "Low"],
+    ["03/02/2026", "18.5", "24.0-336.0", "Low"],
+    ["03/02/2025", "410", "24.0-336.0", "High"],
+  ];
+  rows.forEach(([d, v, r, f], k) => {
+    const y = 495 - 25 * k;
+    t(d, 43, y); t(v, 168, y); t(r, 257, y); t("ng/mL", 346, y);
+    if (f) t(f, 117, y + 1);
+  });
+  return doc.save();
+}

@@ -49,3 +49,12 @@ export function pearson(xs: number[], ys: number[]): number | null {
   if (dx === 0 || dy === 0) return null;
   return num / Math.sqrt(dx * dy);
 }
+
+// Readings to chart: every result from the five years up to the latest one, oldest first.
+export function chartReadings(history: Result[], years = 5): Result[] {
+  if (history.length === 0) return [];
+  const sorted = [...history].sort((a, b) => a.reportDate.localeCompare(b.reportDate));
+  const [y, m, d] = sorted[sorted.length - 1].reportDate.split("-");
+  const cutoff = `${Number(y) - years}-${m}-${d}`;
+  return sorted.filter((h) => h.reportDate > cutoff);
+}

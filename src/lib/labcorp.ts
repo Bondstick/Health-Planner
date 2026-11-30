@@ -20,7 +20,7 @@ type Line = { y: number; items: TextBox[] };
 function linesOf(items: TextBox[]): Line[] {
   const lines: Line[] = [];
   for (const it of [...items].filter((i) => i.str.trim()).sort((a, b) => b.y - a.y || a.x - b.x)) {
-    const line = lines.find((l) => Math.abs(l.y - it.y) < 3);
+    const line = lines.find((l) => Math.abs(l.y - it.y) < 4.5);
     if (line) line.items.push(it);
     else lines.push({ y: it.y, items: [it] });
   }
@@ -129,6 +129,60 @@ export function parseLabcorp(pages: PageContent[]): LabcorpParse {
           }
         }
         out.rows.push(...last);
+      }
+    });
+  }
+  return out;
+}
+
+// Reads a MyLabcorp "<Test> Trends" page: a "Table View" with the columns
+// Date | Result | Reference Interval | Unit, one row per test date, and a
+// "Low"/"High" badge between the date and the result.
+export function parseLabcorpTrends(pages: PageContent[]): LabcorpParse {
+  const out: LabcorpParse = { recognized: false, rows: [], unreadable: [] };
+  for (const page of pages) {
+    const lines = linesOf(page.items);
+    // The test name comes from the page title, "Vitamin D, 25-Hydroxy Trends".
+    const title = page.items.map((i) => i.str.trim().match(/^(.+?)\s+Trends$/)).find(Boolean);
+    lines.forEach((line, li) => {
+      const at = (re: RegExp) => line.items.find((i) => re.test(i.str.trim()));
+      const date = at(/^Date$/i);
+      const result = at(/^Result$/i);
+      const ref = at(/^Reference Interval$/i);
+      const unitH = at(/^Units?$/i);
+      if (!date || !result || !ref || !unitH) return;
+      if (!title) return;
+      out.recognized = true;
+      const name = tidy(title[1]);
+      const edges = [result.x - 8, ref.x - 8, unitH.x - 8];
+      for (const row of lines.slice(li + 1)) {
+        const first = row.items[0];
+        const reportDate = first ? parseUsDate(first.str) : null;
+        if (!reportDate) break; // end of the table
+        const cells: TextBox[][] = [[], [], [], []];
+        for (const it of row.items) {
+          const c = it.x < edges[0] ? 0 : it.x < edges[1] ? 1 : it.x < edges[2] ? 2 : 3;
+          cells[c].push(it);
+        }
+        const flag = row.items.filter((i) => FLAGS.has(i.str.trim())).map((i) => i.str.trim()).join(" ");
+        const parsed = parseValue(text(cells[1]));
+        if (!parsed) {
+          if (text(cells[1])) out.unreadable.push(`${name} ${reportDate}: ${text(cells[1])}`);
+          continue;
+        }
+        const unit = text(cells[3]) || parsed.unit;
+        const rangeText = text(cells[2]);
+        const range = parseRange(rangeText);
+        out.rows.push({
+          markerName: name,
+          reportDate,
+          value: parsed.value,
+          unit,
+          rangeText: rangeText ? `${rangeText} ${unit}`.trim() : "",
+          referenceLow: range.low,
+          referenceHigh: range.high,
+          flag,
+        });
       }
     });
   }

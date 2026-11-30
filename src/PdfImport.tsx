@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ImportReview } from "./ImportReview";
 import { readPdfFile } from "./lib/pdfBrowser";
 import { parseResultTrends } from "./lib/resultTrends";
-import { parseLabcorp } from "./lib/labcorp";
+import { parseLabcorp, parseLabcorpTrends } from "./lib/labcorp";
 import { scrubText } from "./lib/scrub";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 import type { Result } from "./lib/types";
@@ -34,9 +34,11 @@ export function PdfImport({
     setState({ step: "reading", what: "Reading the PDF on this device…" });
     try {
       const content = await readPdfFile(file);
-      // Known layouts, read on this device: the clinic's "Result Trends", then Labcorp's "Patient Report".
       const trends = parseResultTrends(content.pages);
-      const parsed = trends.recognized && trends.rows.length > 0 ? trends : parseLabcorp(content.pages);
+      // Known layouts, in order: the clinic's "Result Trends", Labcorp's "Patient Report", MyLabcorp "Trends".
+      const parsed = [trends, parseLabcorp(content.pages), parseLabcorpTrends(content.pages)].find(
+        (p) => p.recognized && p.rows.length > 0,
+      ) ?? trends;
       if (parsed.recognized && parsed.rows.length > 0) {
         const note = parsed.unreadable.length
           ? `Not added (no number): ${parsed.unreadable.slice(0, 5).join("; ")}${parsed.unreadable.length > 5 ? "…" : ""}`
