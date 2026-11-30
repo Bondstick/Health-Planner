@@ -2,7 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, type User } from "firebase/auth";
 import { MARKERS, allMarkers, findMarker, markerFor, rangeLabel } from "./lib/markers";
 import { isOnlySample, loadSample, mergeResults } from "./lib/storage";
-import { deleteAllCloudData, saveCloudProfile, syncCloudResults } from "./lib/cloud";
+import {
+  deleteAllCloudData,
+  deleteAllCloudMedications,
+  deleteCloudMedication,
+  loadCloudMedications,
+  saveCloudMedication,
+  saveCloudProfile,
+  syncCloudResults,
+} from "./lib/cloud";
 import { profileLabel, type Profile } from "./lib/profile";
 import { ProfileFields, authErrorText, cleanProfile } from "./Account";
 import type { Marker, Result } from "./lib/types";
@@ -21,11 +29,13 @@ import {
 import { answer, DISCLAIMER } from "./lib/chat";
 import { correlation, parseLifestyle, trajectory } from "./lib/trends";
 import lifestyleCsv from "./data/lifestyle_sample.csv?raw";
-import { SAMPLE_MEDICATIONS, type Medication } from "./lib/medications";
+import { isCurrent, type Medication } from "./lib/medications";
+import { MedicationsCard, type MedicationsState } from "./Medications";
+
+const LIFESTYLE = parseLifestyle(lifestyleCsv);
 import { PdfImport } from "./PdfImport";
 import { ImportReview } from "./ImportReview";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
-const LIFESTYLE = parseLifestyle(lifestyleCsv);
 
 type Tab = "home" | "add" | "visit" | "ask" | "demo";
 
@@ -46,6 +56,54 @@ export default function App({
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const name = profile.name;
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Medications load separately from results, so a problem here never blocks the rest of the app.
+  const [meds, setMeds] = useState<Medication[]>([]);
+  const [medsStatus, setMedsStatus] = useState<MedicationsState["status"]>("loading");
+  const [medsAttempt, setMedsAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setMedsStatus("loading");
+    loadCloudMedications(user.uid)
+      .then((list) => {
+        if (cancelled) return;
+        setMeds(list);
+        setMedsStatus("ready");
+      })
+      .catch((err) => {
+        console.error("Loading medications failed", err);
+        if (!cancelled) setMedsStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user.uid, medsAttempt]);
+
+  const medications: MedicationsState = {
+    meds,
+    status: medsStatus,
+    onSave: async (m) => {
+      try {
+        await saveCloudMedication(user.uid, m);
+        setMeds((list) => [...list.filter((x) => x.id !== m.id), m]);
+        return true;
+      } catch (err) {
+        console.error("Saving a medication failed", err);
+        return false;
+      }
+    },
+    onRemove: async (id) => {
+      try {
+        await deleteCloudMedication(user.uid, id);
+        setMeds((list) => list.filter((x) => x.id !== id));
+        return true;
+      } catch (err) {
+        console.error("Removing a medication failed", err);
+        return false;
+      }
+    },
+    onRetry: () => setMedsAttempt((n) => n + 1),
+  };
 
   function loadSampleData() {
     try {
@@ -105,7 +163,7 @@ export default function App({
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => go("add")} onLoadSample={loadSampleData} />
+            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} onLoadSample={loadSampleData} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -125,7 +183,7 @@ export default function App({
             }}
           />
         )}
-        {tab === "visit" && <VisitPrep results={results} />}
+        {tab === "visit" && <VisitPrep results={results} medications={medications} />}
         {tab === "ask" && <Ask results={results} />}
         {tab === "demo" && (
           <Demo
@@ -147,9 +205,15 @@ export default function App({
               }
             }}
             onLoad={loadSampleData}
-            onClear={() => {
+            onClear={async () => {
               setResults([]);
-              setNotice("All data cleared.");
+              try {
+                await deleteAllCloudMedications(user.uid);
+                setMeds([]);
+                setNotice("All data cleared.");
+              } catch {
+                setNotice("Results cleared, but your medications couldn't be removed. Check your connection and try again.");
+              }
             }}
           />
         )}
@@ -183,25 +247,11 @@ function badgeClass(s: string) {
   return s === "In range" ? "ok" : s === "Near edge" ? "watch" : "out";
 }
 
-function MedicationsCard({ meds }: { meds: Medication[] }) {
-  return (
-    <div className="card meds-card">
-      <h2>Medications</h2>
-      {meds.map((d) => (
-        <div className="med-row" key={d.name}>
-          <strong>{d.name}</strong>
-          <span className="muted">{d.dose} · since {d.startDate} · {d.prescriber}</span>
-        </div>
-      ))}
-      <p className="muted small">Reference only. Check changes with your pharmacist or doctor.</p>
-    </div>
-  );
-}
-
 function Home({
   results,
   name,
   profile,
+  medications,
   onOpen,
   onGoAdd,
   onLoadSample,
@@ -209,6 +259,7 @@ function Home({
   results: Result[];
   name: string;
   profile: Profile;
+  medications: MedicationsState;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
   onLoadSample: () => void;
@@ -228,6 +279,7 @@ function Home({
           </div>
           <p className="muted small">Sample data is made up, for trying the app.</p>
         </div>
+        <MedicationsCard state={medications} />
       </section>
     );
   }
@@ -292,8 +344,7 @@ function Home({
 
       <FiveYearStory results={results} />
 
-      <h2 className="section-title">Medications</h2>
-      <MedicationsCard meds={SAMPLE_MEDICATIONS} />
+      <MedicationsCard state={medications} />
 
       <h2 className="section-title">Timeline</h2>
       <TimelineList results={results} />
@@ -848,10 +899,12 @@ function FiveYearStory({ results }: { results: Result[] }) {
   );
 }
 
-function VisitSummary({ results, questions }: { results: Result[]; questions: string[] }) {
+function VisitSummary({ results, meds, questions }: { results: Result[]; meds: Medication[]; questions: string[] }) {
   const cacheKey = (() => {
     const dates = results.map((r) => r.reportDate).sort();
-    return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}`;
+    // A change to the medication list makes a fresh summary.
+    const medKey = meds.filter((d) => isCurrent(d)).map((d) => `${d.name}|${d.dose}|${d.frequency}|${d.startDate}`).sort().join(";");
+    return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}:${medKey}`;
   })();
   const [text, setText] = useState<string | null>(() => {
     try {
@@ -873,7 +926,9 @@ function VisitSummary({ results, questions }: { results: Result[]; questions: st
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           markers,
-          medications: SAMPLE_MEDICATIONS.map((d: Medication) => ({ name: d.name, dose: d.dose, startDate: d.startDate })),
+          medications: meds
+            .filter((d) => isCurrent(d))
+            .map((d) => ({ name: d.name, dose: [d.dose, d.frequency].filter(Boolean).join(", "), startDate: d.startDate })),
           questions: questions.slice(0, 20),
         }),
       });
@@ -911,7 +966,7 @@ function VisitSummary({ results, questions }: { results: Result[]; questions: st
   );
 }
 
-function VisitPrep({ results }: { results: Result[] }) {
+function VisitPrep({ results, medications }: { results: Result[]; medications: MedicationsState }) {
   const items = visitPrepItems(results);
   const text = items
     .map((i) => `${i.marker.name}:\n${i.questions.map((q) => `- ${q}`).join("\n")}`)
@@ -923,8 +978,8 @@ function VisitPrep({ results }: { results: Result[] }) {
   return (
     <section>
       <h1>Visit prep</h1>
-      <MedicationsCard meds={SAMPLE_MEDICATIONS} />
-      <VisitSummary results={results} questions={items.flatMap((i) => i.questions)} />
+      <MedicationsCard state={medications} />
+      <VisitSummary key={medications.status} results={results} meds={medications.meds} questions={items.flatMap((i) => i.questions)} />
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (
         <div className="card" key={i.marker.name}>
@@ -1006,7 +1061,7 @@ function Demo({
   onSignOut: () => Promise<void>;
   onSaveProfile: (p: Profile) => Promise<void>;
   onLoad: () => void;
-  onClear: () => void;
+  onClear: () => Promise<void>;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [draft, setDraft] = useState<Profile>(profile);
@@ -1018,10 +1073,10 @@ function Demo({
         <ul>
           <li><strong>What it does:</strong> brings lab results from several clinics into one view, shows trends for each marker, flags markers near or beyond a limit, and prepares questions for a visit.</li>
           <li><strong>AI note:</strong> the trend note is written by Google Gemini from the numbers shown in the app. Lifestyle links are based on fictional sample data and show patterns, not causes.</li>
-          <li><strong>Your data:</strong> your profile and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
-          <li><strong>Sample data:</strong> the sample results, medications and lifestyle values are made up.</li>
+          <li><strong>Your data:</strong> your profile, your medications and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
+          <li><strong>Sample data:</strong> the sample results and lifestyle values are made up.</li>
           <li><strong>Not medical advice:</strong> optimal ranges are placeholders. Check results with your doctor or lab report.</li>
-          <li><strong>Next:</strong> import real reports from a file, add medications in the app, and sync records from a patient portal.</li>
+          <li><strong>Next:</strong> add lifestyle in the app, and sync records from a patient portal.</li>
         </ul>
       </div>
       <div className="card">
@@ -1078,7 +1133,7 @@ function AccountCard({ user, onSignOut }: { user: User; onSignOut: () => Promise
         <button className="link danger-link" onClick={() => setDeleting(true)}>Delete my account</button>
       ) : (
         <div>
-          <p>This permanently deletes your account, profile and every saved result. It can't be undone.</p>
+          <p>This permanently deletes your account, profile, medications and every saved result. It can't be undone.</p>
           <label>Enter your password to confirm
             <input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
           </label>
