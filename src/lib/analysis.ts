@@ -1,4 +1,5 @@
-import { MARKERS, findMarker } from "./markers";
+import { allMarkers, findMarker } from "./markers";
+import { trajectory } from "./trends";
 import type { Marker, Result, Status } from "./types";
 
 // Results for one marker, oldest first, one per report date.
@@ -14,15 +15,27 @@ export function latest(results: Result[], markerName: string): Result | undefine
 }
 
 // In range, near edge (within 10% of a limit), or out of range.
-export function statusOf(value: number, low: number, high: number): Status {
-  if (value < low || value > high) return "Out of range";
-  const nearHigh = value >= high * 0.9;
-  const nearLow = low > 0 && value <= low * 1.1;
+// A missing limit (for example "<200" has no low end) is never crossed.
+export function statusOf(value: number, low: number | null, high: number | null): Status {
+  if ((low !== null && value < low) || (high !== null && value > high)) return "Out of range";
+  const nearHigh = high !== null && value >= high * 0.9;
+  const nearLow = low !== null && low > 0 && value <= low * 1.1;
   return nearHigh || nearLow ? "Near edge" : "In range";
 }
 
-// Optimal vs. normal check for the latest value.
-export function optimalLabel(value: number, m: Marker): string {
+// Status of one result against its own range. When the report carried the
+// lab's flags, those win: a flagged result is out of range, and an unflagged
+// one is at most near the edge (labs round, and "<200" vs 200 is a judgement).
+export function resultStatus(r: Result): Status {
+  if (r.flag) return "Out of range";
+  const s = statusOf(r.value, r.referenceLow, r.referenceHigh);
+  if (r.flag === "" && s === "Out of range") return "Near edge";
+  return s;
+}
+
+// Optimal vs. normal check for the latest value. Null when the marker has no optimal range.
+export function optimalLabel(value: number, m: Marker): string | null {
+  if (m.optimalLow === undefined || m.optimalHigh === undefined) return null;
   if (value > m.optimalHigh) return "Above optimal range";
   if (value < m.optimalLow) return "Below optimal range";
   return "Within optimal range";
@@ -42,7 +55,7 @@ export type RadarFlag = { markerName: string; reason: string };
 
 export function radarFlags(results: Result[]): RadarFlag[] {
   const flags: RadarFlag[] = [];
-  for (const m of MARKERS) {
+  for (const m of allMarkers(results)) {
     const h = historyFor(results, m.name);
     if (h.length < 3) continue;
     // Compare the oldest and newest of the last three results.
@@ -51,10 +64,14 @@ export function radarFlags(results: Result[]): RadarFlag[] {
     const falling = last3[2] < last3[0];
     if (!rising && !falling) continue;
     const latestResult = h[h.length - 1];
-    const s = statusOf(latestResult.value, m.referenceLow, m.referenceHigh);
+    const s = resultStatus(latestResult);
     if (s === "In range") continue;
     // Name the limit the latest value is closest to, so the wording matches the number.
-    const edge = latestResult.value > (m.referenceLow + m.referenceHigh) / 2 ? "upper" : "lower";
+    const { referenceLow: lo, referenceHigh: hi } = latestResult;
+    const edge =
+      lo !== null && hi !== null
+        ? latestResult.value > (lo + hi) / 2 ? "upper" : "lower"
+        : hi !== null ? "upper" : "lower";
     flags.push({
       markerName: m.name,
       reason: `${m.name}: ${rising ? "rising" : "falling"}, near ${edge} limit`,
@@ -68,7 +85,7 @@ export function explain(results: Result[], m: Marker): string {
   const h = historyFor(results, m.name);
   if (h.length === 0) return "No results yet.";
   const last = h[h.length - 1];
-  const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
+  const s = resultStatus(last);
   const first = h[0];
   const direction =
     last.value > first.value ? "higher" : last.value < first.value ? "lower" : "about the same";
@@ -78,7 +95,7 @@ export function explain(results: Result[], m: Marker): string {
       : s === "Near edge"
         ? "close to the edge of the lab's normal range"
         : "outside the lab's normal range";
-  return `Your latest ${m.name} is ${last.value} ${m.unit}, ${statusText}. Over ${h.length} reports it is ${direction} than when it started. ${m.plainNote}`;
+  return `Your latest ${m.name} is ${last.value} ${last.unit}, ${statusText}. Over ${h.length} reports it is ${direction} than when it started. ${m.plainNote}`.trim();
 }
 
 // Three doctor questions, chosen from the status and trend (rules, not AI).
@@ -86,7 +103,7 @@ export function doctorQuestions(results: Result[], m: Marker): string[] {
   const h = historyFor(results, m.name);
   if (h.length === 0) return [];
   const last = h[h.length - 1];
-  const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
+  const s = resultStatus(last);
   const trend = trendArrow(h);
   const qs: string[] = [];
   if (s !== "In range") qs.push(`What does my latest ${m.name} result mean for me?`);
@@ -98,13 +115,51 @@ export function doctorQuestions(results: Result[], m: Marker): string[] {
 }
 
 export function visitPrepItems(results: Result[]): { marker: Marker; questions: string[] }[] {
-  return MARKERS.flatMap((m) => {
+  const flags = radarFlags(results);
+  return allMarkers(results).flatMap((m) => {
     const last = latest(results, m.name);
     if (!last) return [];
-    const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
-    const flagged = s !== "In range" || radarFlags(results).some((f) => f.markerName === m.name);
+    const s = resultStatus(last);
+    const flagged = s !== "In range" || flags.some((f) => f.markerName === m.name);
     return flagged ? [{ marker: m, questions: doctorQuestions(results, m) }] : [];
   });
+}
+
+// Latest value, range, status and trend per marker, for the AI story and visit
+// summary. Built-in markers first, then anything out of range or near the edge,
+// then the rest, up to `max` (the AI endpoints take at most 12).
+export type MarkerSummary = {
+  name: string;
+  unit: string;
+  latest: number;
+  date: string;
+  low: number | null;
+  high: number | null;
+  status: Status;
+  trend: string | null;
+};
+
+export function markerSummaries(results: Result[], max = 12): MarkerSummary[] {
+  const rank = (m: Marker, s: Status) => (findMarker(m.name) ? 0 : s === "Out of range" ? 1 : s === "Near edge" ? 2 : 3);
+  return allMarkers(results)
+    .flatMap((m) => {
+      const last = latest(results, m.name);
+      if (!last) return [];
+      const status = resultStatus(last);
+      return [{ m, last, status, rank: rank(m, status) }];
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, max)
+    .map(({ m, last, status }) => ({
+      name: m.name,
+      unit: last.unit,
+      latest: last.value,
+      date: last.reportDate,
+      low: last.referenceLow,
+      high: last.referenceHigh,
+      status,
+      trend: trajectory(historyFor(results, m.name), m),
+    }));
 }
 
 export { findMarker };

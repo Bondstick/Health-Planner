@@ -162,3 +162,19 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 @media (min-width: 1024px) {
   .metric-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* PDF import and review table */
+.file-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; min-height: 0; }
+.import-review { display: flex; flex-direction: column; gap: 10px; }
+.review-scroll { max-height: 60vh; overflow: auto; border: 1px solid #eef1f4; border-radius: 10px; }
+.review-table { font-size: 13px; }
+.review-table th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.review-table td { vertical-align: top; }
+.review-table input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 2px 0 0; }
+.review-table input[type="date"] { padding: 6px; min-height: 36px; margin: 0; }
+.review-table .value-cell { display: flex; align-items: center; gap: 4px; }
+.review-table .value-cell input { width: 72px; padding: 6px; min-height: 36px; margin: 0; }
+.review-table .badge { display: inline-block; margin-top: 4px; }
+.printed-name { display: block; font-size: 12px; }
+.skipped-row td { opacity: 0.55; }

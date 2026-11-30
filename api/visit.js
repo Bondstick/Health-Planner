@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     typeof m.name === "string" && m.name.length <= 60 &&
     typeof m.unit === "string" && m.unit.length <= 20 &&
     typeof m.latest === "number" && typeof m.date === "string" &&
-    typeof m.low === "number" && typeof m.high === "number" &&
+    (m.low === null || typeof m.low === "number") && (m.high === null || typeof m.high === "number") &&
     typeof m.status === "string" && typeof m.trend === "string" && m.trend.length <= 400;
   if (!markers.every(okMarker)) {
     return res.status(400).json({ error: "Bad markers" });
@@ -40,7 +40,7 @@ export default async function handler(req, res) {
     .map((q) => q.slice(0, 300));
 
   const markerLines = markers.map(
-    (m) => `- ${m.name}: latest ${m.latest} ${m.unit} on ${m.date} (reference ${m.low}–${m.high} ${m.unit}, ${m.status}). ${m.trend}`
+    (m) => `- ${m.name}: latest ${m.latest} ${m.unit} on ${m.date} (reference ${rangeText(m.low, m.high)} ${m.unit}, ${m.status}). ${m.trend}`
   );
   const prompt = [
     "You write a short visit summary for a patient to bring to an appointment.",
@@ -90,4 +90,12 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: "No answer from AI" });
   }
   return res.status(200).json({ summary: text.slice(0, MAX_TEXT) });
+}
+
+// "100–199", "below 200", "above 39" or "not given".
+function rangeText(low, high) {
+  if (low !== null && high !== null) return `${low}–${high}`;
+  if (high !== null) return `below ${high}`;
+  if (low !== null) return `above ${low}`;
+  return "not given";
 }

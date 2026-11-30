@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { MARKERS, findMarker } from "./lib/markers";
-import { hasSavedResults, loadProfile, loadResults, loadSample, saveProfile, saveResults, type Profile } from "./lib/storage";
+import { MARKERS, allMarkers, findMarker, markerFor, rangeLabel } from "./lib/markers";
+import { isOnlySample, loadProfile, loadResults, loadSample, mergeResults, saveProfile, saveResults, type Profile } from "./lib/storage";
 import type { Marker, Result } from "./lib/types";
 import {
   explain,
   historyFor,
   latest,
   optimalLabel,
+  markerSummaries,
   radarFlags,
-  statusOf,
+  resultStatus,
   trendArrow,
   visitPrepItems,
   doctorQuestions,
@@ -17,23 +18,35 @@ import { answer, DISCLAIMER } from "./lib/chat";
 import { correlation, parseLifestyle, trajectory } from "./lib/trends";
 import lifestyleCsv from "./data/lifestyle_sample.csv?raw";
 import { SAMPLE_MEDICATIONS, type Medication } from "./lib/medications";
+import { PdfImport } from "./PdfImport";
+import { ImportReview } from "./ImportReview";
+import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 const LIFESTYLE = parseLifestyle(lifestyleCsv);
 
 type Tab = "home" | "add" | "visit" | "ask" | "demo";
 
 export default function App() {
-  // First visit on this device: load the sample data so the demo is ready at once.
-  const [autoLoaded] = useState(() => !hasSavedResults());
-  const [results, setResults] = useState<Result[]>(() =>
-    hasSavedResults() ? loadResults() : loadSample(),
-  );
+  // A first visit starts empty. Sample data loads only when someone asks for it.
+  const [results, setResults] = useState<Result[]>(() => loadResults());
   const [tab, setTab] = useState<Tab>("home");
   const [openMarker, setOpenMarker] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(() => loadProfile());
   const name = profile.name;
-  const [notice, setNotice] = useState<string | null>(() =>
-    autoLoaded ? "Sample data loaded automatically. You can clear it under Settings." : null,
-  );
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function loadSampleData() {
+    try {
+      const sample = loadSample();
+      if (sample.length === 0) throw new Error("the sample file is empty");
+      setResults(sample);
+      const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
+      setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
+      setOpenMarker(null);
+      setTab("home");
+    } catch (err) {
+      setNotice(`Could not load the sample data: ${(err as Error).message}`);
+    }
+  }
 
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
@@ -70,12 +83,22 @@ export default function App() {
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => setTab("add")} onGoDemo={() => setTab("demo")} />
+            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => go("add")} onLoadSample={loadSampleData} />
           ))}
         {tab === "add" && (
           <AddResults
+            existing={results}
             onSave={(rows) => {
-              setResults((prev) => [...prev, ...rows]);
+              // The first real import replaces the demo sample instead of mixing with it.
+              const replaceSample = isOnlySample(results);
+              // Merge by marker and date; results already saved are skipped.
+              const merged = mergeResults(replaceSample ? [] : results, rows);
+              setResults(merged.results);
+              setNotice(
+                `Saved ${merged.added} ${merged.added === 1 ? "result" : "results"}` +
+                  (merged.skipped ? `, skipped ${merged.skipped} already saved.` : ".") +
+                  (replaceSample ? " The sample data was removed. You can load it again under Settings." : ""),
+              );
               setTab("home");
             }}
           />
@@ -91,19 +114,7 @@ export default function App() {
               setProfile(clean);
               setNotice(clean.name ? `Saved: ${clean.name}${clean.age ? `, ${clean.age}` : ""}${clean.gender ? `, ${clean.gender}` : ""}.` : "Profile cleared.");
             }}
-            onLoad={() => {
-              try {
-                const sample = loadSample();
-                if (sample.length === 0) throw new Error("the sample file is empty");
-                setResults(sample);
-                const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
-                setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
-                setOpenMarker(null);
-                setTab("home");
-              } catch (err) {
-                setNotice(`Could not load the sample data: ${(err as Error).message}`);
-              }
-            }}
+            onLoad={loadSampleData}
             onClear={() => {
               setResults([]);
               setNotice("All data cleared.");
@@ -161,14 +172,14 @@ function Home({
   profile,
   onOpen,
   onGoAdd,
-  onGoDemo,
+  onLoadSample,
 }: {
   results: Result[];
   name: string;
   profile: Profile;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
-  onGoDemo: () => void;
+  onLoadSample: () => void;
 }) {
   const [query, setQuery] = useState("");
 
@@ -178,11 +189,12 @@ function Home({
         <p className="greeting">{greeting()}{name ? `, ${name}` : ""}</p>
         <h1>Your health numbers</h1>
         <div className="card">
-          <p>No results yet.</p>
+          <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
           <div className="row">
-            <button className="btn" onClick={onGoDemo}>Load sample data</button>
-            <button className="btn secondary" onClick={onGoAdd}>Add results</button>
+            <button className="btn" onClick={onGoAdd}>Import a PDF</button>
+            <button className="btn secondary" onClick={onLoadSample}>Load sample data</button>
           </div>
+          <p className="muted small">Sample data is made up, for trying the app.</p>
         </div>
       </section>
     );
@@ -191,7 +203,7 @@ function Home({
   const flags = radarFlags(results);
   const reports = new Set(results.map((r) => r.reportDate + r.clinicName)).size;
   const years = new Set(results.map((r) => r.reportDate.slice(0, 4))).size;
-  const shown = MARKERS.filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const shown = allMarkers(results).filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <section>
@@ -216,20 +228,20 @@ function Home({
           if (h.length === 0) return null;
           const last = h[h.length - 1];
           const first = h[0];
-          const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
+          const s = resultStatus(last);
           const dir = last.value > first.value ? "Rising" : last.value < first.value ? "Falling" : "Stable";
           return (
             <button key={m.name} className="metric-card" onClick={() => onOpen(m.name)}>
               <span className="metric-text">
                 <span className="metric-name">{m.name}</span>
                 <span className={`metric-value ${badgeClass(s)}`}>
-                  {last.value} <small>{m.unit}</small>
+                  {last.value} <small>{last.unit}</small>
                 </span>
                 <span className="metric-trend">
                   {dir === "Stable" ? "Stable" : `${dir} since ${first.reportDate.slice(0, 4)}`}
                 </span>
               </span>
-              <RangeBar value={last.value} low={m.referenceLow} high={m.referenceHigh} tone={badgeClass(s)} />
+              <RangeBar value={last.value} low={last.referenceLow} high={last.referenceHigh} tone={badgeClass(s)} />
             </button>
           );
         })}
@@ -259,14 +271,19 @@ function Home({
   );
 }
 
-function RangeBar({ value, low, high, tone }: { value: number; low: number; high: number; tone: string }) {
-  const lo = Math.min(low, value);
-  const hi = Math.max(high, value);
+function RangeBar({ value, low, high, tone }: { value: number; low: number | null; high: number | null; tone: string }) {
+  // A range with one open side ("<200") runs to the end of the bar on that side.
+  const lo = Math.min(low ?? value, value, high ?? value) - (low === null ? Math.abs(high ?? value) * 0.3 : 0);
+  const hi = Math.max(high ?? value, value, low ?? value) + (high === null ? Math.abs(low ?? value) * 0.3 : 0);
   const span = hi - lo || 1;
   const pct = (x: number) => ((x - lo) / span) * 100;
+  const bandLow = low ?? lo;
+  const bandHigh = high ?? hi;
   return (
     <span className="range-bar" aria-hidden="true">
-      <span className="range-normal" style={{ bottom: `${pct(low)}%`, height: `${pct(high) - pct(low)}%` }} />
+      {(low !== null || high !== null) && (
+        <span className="range-normal" style={{ bottom: `${pct(bandLow)}%`, height: `${pct(bandHigh) - pct(bandLow)}%` }} />
+      )}
       <span className={`range-dot ${tone}`} style={{ bottom: `${pct(value)}%` }} />
     </span>
   );
@@ -325,9 +342,9 @@ function Actionable({ m, points, facts }: { m: Marker; points: Result[]; facts: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           marker: m.name,
-          unit: m.unit,
-          low: m.referenceLow,
-          high: m.referenceHigh,
+          unit: latestRow?.unit ?? m.unit,
+          low: latestRow?.referenceLow ?? null,
+          high: latestRow?.referenceHigh ?? null,
           readings: points.map((p) => ({ date: p.reportDate, value: p.value })),
           facts,
         }),
@@ -360,7 +377,7 @@ function Actionable({ m, points, facts }: { m: Marker; points: Result[]; facts: 
 
 function MarkerDetail({ name, results, onBack }: { name: string; results: Result[]; onBack: () => void }) {
   const [view, setView] = useState<"graph" | "table" | "explain">("graph");
-  const m = findMarker(name);
+  const m = markerFor(name, results);
   const history = historyFor(results, name);
   const last = latest(results, name);
   const questions = useMemo(() => (m ? doctorQuestions(results, m) : []), [results, m]);
@@ -378,7 +395,12 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
     );
   }
 
-  const s = statusOf(last.value, m.referenceLow, m.referenceHigh);
+  const s = resultStatus(last);
+  // The chart's normal band is the latest result's own range; each dot is coloured by its own range.
+  const low = last.referenceLow;
+  const high = last.referenceHigh;
+  const range = last.rangeText || rangeLabel(low, high);
+  const hasOptimal = m.optimalLow !== undefined && m.optimalHigh !== undefined;
   const tabs: { id: "graph" | "table" | "explain"; label: string }[] = [
     { id: "graph", label: "Graph View" },
     { id: "table", label: "Table" },
@@ -389,7 +411,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
     <section>
       <div className="marker-head">
         <h1>{m.name}</h1>
-        <p className="muted">{last.value} {m.unit} · {last.reportDate}</p>
+        <p className="muted">{last.value} {last.unit} · {last.reportDate}</p>
       </div>
 
       <div className="tabs" role="tablist">
@@ -403,12 +425,14 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
       {view === "graph" && (
         <div className="chart-wrap">
           <p className="chart-sub">{chartHistory.length}-year multi-point chart</p>
-          <Chart history={chartHistory} low={m.referenceLow} high={m.referenceHigh} optLow={m.optimalLow} optHigh={m.optimalHigh} unit={m.unit} />
+          <Chart history={chartHistory} low={low} high={high} optLow={m.optimalLow ?? null} optHigh={m.optimalHigh ?? null} unit={last.unit} />
         </div>
       )}
       {view === "graph" && (
         <p className="range-line">
-          Normal {m.referenceLow}–{m.referenceHigh} {m.unit} · Optimal {m.optimalLow}–{m.optimalHigh} {m.unit} (demo value)
+          {range ? `Normal ${range}` : "No normal range on the report"}
+          {!last.rangeText && range ? ` ${last.unit}` : ""}
+          {hasOptimal && ` · Optimal ${m.optimalLow}–${m.optimalHigh} ${m.unit} (demo value)`}
         </p>
       )}
 
@@ -432,13 +456,17 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
         <div className="card">
           <table>
             <thead>
-              <tr><th>Date</th><th>Value</th><th>Clinic</th></tr>
+              <tr><th>Date</th><th>Value</th><th>Normal range</th><th>Clinic</th></tr>
             </thead>
             <tbody>
               {[...history].reverse().map((h) => (
-                <tr key={h.reportDate + h.clinicName}>
+                <tr key={h.reportDate + h.clinicName + h.value}>
                   <td>{h.reportDate}</td>
-                  <td>{h.value} {m.unit}</td>
+                  <td>
+                    {h.value} {h.unit}
+                    {resultStatus(h) === "Out of range" && <span className="badge out">{h.flag || "Out of range"}</span>}
+                  </td>
+                  <td className="muted">{h.rangeText || rangeLabel(h.referenceLow, h.referenceHigh)}</td>
                   <td>{h.clinicName}</td>
                 </tr>
               ))}
@@ -475,10 +503,10 @@ function Chart({
   unit,
 }: {
   history: Result[];
-  low: number;
-  high: number;
-  optLow: number;
-  optHigh: number;
+  low: number | null;
+  high: number | null;
+  optLow: number | null;
+  optHigh: number | null;
   unit: string;
 }) {
   // Fixed drawing area; the SVG scales to the card's full width.
@@ -488,8 +516,9 @@ function Chart({
   const TOP = 26; // room for value labels above the top dot
   const BOT = 30; // room for year labels below the frame
   const values = history.map((h) => h.value);
-  const yMin = Math.min(low, ...values, optLow) * 0.9;
-  const yMax = Math.max(high, ...values, optHigh) * 1.05;
+  const limits = [low, high, optLow, optHigh].filter((v): v is number => v !== null);
+  const yMin = Math.min(...limits, ...values) * 0.9;
+  const yMax = Math.max(...limits, ...values) * 1.05 || 1;
   const plotW = W - 2 * PX;
   const plotH = H - TOP - BOT;
   const x = (i: number) => PX + (i * plotW) / Math.max(1, history.length - 1);
@@ -498,7 +527,7 @@ function Chart({
   // First index of the trailing run of readings outside the lab range (-1 if none).
   let outStart = -1;
   for (let i = history.length - 1; i >= 0; i--) {
-    if (statusOf(history[i].value, low, high) === "Out of range") outStart = i;
+    if (resultStatus(history[i]) === "Out of range") outStart = i;
     else break;
   }
 
@@ -507,12 +536,18 @@ function Chart({
       {outStart >= 0 && (
         <rect x={x(outStart) - 10} y={TOP} width={PX + plotW - (x(outStart) - 10)} height={plotH} className="out-zone" />
       )}
-      <rect x={PX} y={y(high)} width={plotW} height={Math.max(0, y(low) - y(high))} className="ref-band" />
-      <rect x={PX} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
-      <text x={PX + 6} y={y(low) - 6} className="zone-label">Normal range {low}–{high}</text>
+      {(low !== null || high !== null) && (
+        <rect x={PX} y={y(high ?? yMax)} width={plotW} height={Math.max(0, y(low ?? yMin) - y(high ?? yMax))} className="ref-band" />
+      )}
+      {optLow !== null && optHigh !== null && (
+        <rect x={PX} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
+      )}
+      {(low !== null || high !== null) && (
+        <text x={PX + 6} y={(low !== null ? y(low) : TOP + plotH) - 6} className="zone-label">Normal range {rangeLabel(low, high)}</text>
+      )}
       <polyline points={points} className="line" fill="none" />
       {history.map((h, i) => {
-        const s = statusOf(h.value, low, high);
+        const s = resultStatus(h);
         const cls = s === "In range" ? "dot ok" : s === "Near edge" ? "dot watch" : "dot out";
         return <circle key={h.reportDate + h.clinicName} cx={x(i)} cy={y(h.value)} r={4.5} className={cls} />;
       })}
@@ -532,17 +567,14 @@ function Chart({
   );
 }
 
-type ReportRow = { markerName: string; value: string; unit: string };
-
-function ReportImport({ onSave }: { onSave: (rows: Result[]) => void }) {
+function ReportImport({ existing, onSave }: { existing: Result[]; onSave: (rows: Result[]) => void }) {
   const [text, setText] = useState("");
   const [answers, setAnswers] = useState<{ question: string; answer: string }[]>([]);
   const [questions, setQuestions] = useState<string[]>([]);
   const [draft, setDraft] = useState<string[]>([]);
-  const [ready, setReady] = useState<{ reportDate: string; clinicName: string; rows: ReportRow[]; skipped: string[] } | null>(null);
+  const [ready, setReady] = useState<{ clinicName: string; rows: ImportRow[]; skipped: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [saveErr, setSaveErr] = useState<string | null>(null);
 
   async function call(nextAnswers: { question: string; answer: string }[]) {
     setBusy(true);
@@ -562,14 +594,13 @@ function ReportImport({ onSave }: { onSave: (rows: Result[]) => void }) {
         setReady(null);
       } else {
         setQuestions([]);
+        const raw: RawRow[] = data.rows.map((r: RawRow & { reportDate: string | null }) => ({
+          ...r,
+          reportDate: r.reportDate ?? data.reportDate ?? "",
+        }));
         setReady({
-          reportDate: data.reportDate ?? "",
           clinicName: data.clinicName ?? "",
-          rows: data.rows.map((r: { markerName: string; value: number; unit: string }) => ({
-            markerName: r.markerName,
-            value: String(r.value),
-            unit: r.unit,
-          })),
+          rows: toImportRows(raw, existing, "ai"),
           skipped: data.skipped ?? [],
         });
       }
@@ -585,28 +616,10 @@ function ReportImport({ onSave }: { onSave: (rows: Result[]) => void }) {
     call([...answers, ...added]);
   }
 
-  function saveReport() {
-    if (!ready) return;
-    setSaveErr(null);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(ready.reportDate)) return setSaveErr("Enter the report date.");
-    if (!ready.clinicName.trim()) return setSaveErr("Enter the clinic or lab name.");
-    const out: Result[] = [];
-    for (const r of ready.rows) {
-      const m = findMarker(r.markerName);
-      const v = Number(r.value);
-      if (!m || r.value.trim() === "" || Number.isNaN(v)) return setSaveErr(`Check the value for ${r.markerName}.`);
-      out.push({
-        reportDate: ready.reportDate,
-        clinicName: ready.clinicName.trim(),
-        markerName: m.name,
-        value: v,
-        unit: m.unit,
-        referenceLow: m.referenceLow,
-        referenceHigh: m.referenceHigh,
-      });
-    }
-    if (out.length === 0) return setSaveErr("No results to save.");
-    onSave(out);
+  function reset() {
+    setReady(null);
+    setQuestions([]);
+    setAnswers([]);
   }
 
   return (
@@ -636,39 +649,28 @@ function ReportImport({ onSave }: { onSave: (rows: Result[]) => void }) {
         </>
       )}
       {ready && (
-        <>
-          <label>Report date
-            <input type="date" value={ready.reportDate} onChange={(e) => setReady({ ...ready, reportDate: e.target.value })} />
-          </label>
-          <label>Clinic or lab
-            <input value={ready.clinicName} onChange={(e) => setReady({ ...ready, clinicName: e.target.value })} />
-          </label>
-          <p className="muted small">Check each row before saving.</p>
-          {ready.rows.map((r, i) => (
-            <div className="report-row" key={r.markerName + i}>
-              <span className="report-name">{r.markerName}</span>
-              <input
-                inputMode="decimal"
-                aria-label={`${r.markerName} value`}
-                value={r.value}
-                onChange={(e) => setReady({ ...ready, rows: ready.rows.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })}
-              />
-              <span className="muted">{findMarker(r.markerName)?.unit}</span>
-            </div>
-          ))}
-          {ready.skipped.length > 0 && (
-            <p className="muted small">Not added (not a known marker): {ready.skipped.join(", ")}</p>
-          )}
-          <button className="btn" disabled={ready.rows.length === 0} onClick={saveReport}>Save report</button>
-          {saveErr && <p className="muted">{saveErr}</p>}
-        </>
+        ready.rows.length === 0 ? (
+          <>
+            <p className="muted">No results with a number were found in that text.</p>
+            <button className="btn secondary" onClick={reset}>Try again</button>
+          </>
+        ) : (
+          <ImportReview
+            rows={ready.rows}
+            setRows={(rows) => setReady({ ...ready, rows })}
+            initialClinic={ready.clinicName}
+            note={ready.skipped.length > 0 ? `Not added (no number): ${ready.skipped.join(", ")}` : undefined}
+            onSave={(rows) => { onSave(rows); reset(); setText(""); }}
+            onCancel={reset}
+          />
+        )
       )}
       {err && <p className="muted">{err}</p>}
     </div>
   );
 }
 
-function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
+function AddResults({ existing, onSave }: { existing: Result[]; onSave: (rows: Result[]) => void }) {
   const [reportDate, setReportDate] = useState("");
   const [clinicName, setClinicName] = useState("");
   const [rows, setRows] = useState<{ markerName: string; value: string }[]>([
@@ -704,7 +706,8 @@ function AddResults({ onSave }: { onSave: (rows: Result[]) => void }) {
   return (
     <section>
       <h1>Add results</h1>
-      <ReportImport onSave={onSave} />
+      <PdfImport existing={existing} onSave={onSave} />
+      <ReportImport existing={existing} onSave={onSave} />
       <div className="card">
         <h2>Enter results by hand</h2>
         <label>Report date
@@ -764,20 +767,7 @@ function FiveYearStory({ results }: { results: Result[] }) {
     setBusy(true);
     setErr(null);
     try {
-      const markers = MARKERS.flatMap((m) => {
-        const last = latest(results, m.name);
-        if (!last) return [];
-        return [{
-          name: m.name,
-          unit: m.unit,
-          latest: last.value,
-          date: last.reportDate,
-          low: m.referenceLow,
-          high: m.referenceHigh,
-          status: statusOf(last.value, m.referenceLow, m.referenceHigh),
-          trend: trajectory(historyFor(results, m.name), m) ?? "Not enough reports to show a trend.",
-        }];
-      });
+      const markers = markerSummaries(results).map((m) => ({ ...m, trend: m.trend ?? "Not enough reports to show a trend." }));
       const res = await fetch("/api/story", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -845,20 +835,7 @@ function VisitSummary({ results, questions }: { results: Result[]; questions: st
     setBusy(true);
     setErr(null);
     try {
-      const markers = MARKERS.flatMap((m) => {
-        const last = latest(results, m.name);
-        if (!last) return [];
-        return [{
-          name: m.name,
-          unit: m.unit,
-          latest: last.value,
-          date: last.reportDate,
-          low: m.referenceLow,
-          high: m.referenceHigh,
-          status: statusOf(last.value, m.referenceLow, m.referenceHigh),
-          trend: trajectory(historyFor(results, m.name), m),
-        }];
-      });
+      const markers = markerSummaries(results).map((m) => ({ ...m, trend: m.trend ?? "Not enough reports to show a trend." }));
       const res = await fetch("/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

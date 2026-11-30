@@ -42,15 +42,6 @@ export function loadSample(): Result[] {
   return parseSampleCsv(sampleCsv);
 }
 
-// True if the app has ever saved results on this device (even an empty list).
-export function hasSavedResults(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== null;
-  } catch {
-    return true; // storage blocked: don't auto-load, the button still works
-  }
-}
-
 const NAME_KEY = "health-planner-name-v1";
 
 export function loadName(): string {
@@ -91,4 +82,35 @@ export function saveProfile(p: Profile): void {
   } catch {
     // Storage blocked: the profile stays in memory for this visit.
   }
+}
+
+// Same marker, same date, same value: the same result, whichever file it came from.
+export function resultKey(r: Pick<Result, "markerName" | "reportDate" | "value">): string {
+  return `${r.markerName.toLowerCase()}|${r.reportDate}|${r.value}`;
+}
+
+// Adds new results to the saved ones, skipping any already there (for example
+// when two PDFs overlap in dates, or the same file is imported twice).
+export function mergeResults(existing: Result[], incoming: Result[]): { results: Result[]; added: number; skipped: number } {
+  const seen = new Set(existing.map(resultKey));
+  const out = [...existing];
+  let skipped = 0;
+  for (const r of incoming) {
+    const k = resultKey(r);
+    if (seen.has(k)) {
+      skipped++;
+      continue;
+    }
+    seen.add(k);
+    out.push(r);
+  }
+  return { results: out, added: out.length - existing.length, skipped };
+}
+
+// True when every saved result is from the demo sample (and there is at least one).
+// The first real import then replaces the sample instead of mixing with it.
+export function isOnlySample(results: Result[]): boolean {
+  if (results.length === 0) return false;
+  const sample = new Set(loadSample().map((r) => `${resultKey(r)}|${r.clinicName}`));
+  return results.every((r) => sample.has(`${resultKey(r)}|${r.clinicName}`));
 }
