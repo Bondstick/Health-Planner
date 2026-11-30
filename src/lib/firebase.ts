@@ -13,7 +13,20 @@ const config = {
   appId: env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 
-export const firebaseConfigured = Boolean(config.apiKey && config.authDomain && config.projectId && config.appId);
+// Names of the settings missing from this build (names only, never values),
+// shown on the "Setup needed" screen to make a Vercel setup mistake easy to spot.
+export const missingFirebaseSettings: string[] = (
+  [
+    ["VITE_FIREBASE_API_KEY", config.apiKey],
+    ["VITE_FIREBASE_AUTH_DOMAIN", config.authDomain],
+    ["VITE_FIREBASE_PROJECT_ID", config.projectId],
+    ["VITE_FIREBASE_APP_ID", config.appId],
+  ] as const
+)
+  .filter(([, v]) => !v || !String(v).trim())
+  .map(([name]) => name);
+
+export const firebaseConfigured = missingFirebaseSettings.length === 0;
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;

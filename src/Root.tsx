@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import App from "./App";
 import { AuthScreen, FinishProfile, MoveLocalData, takePendingProfile } from "./Account";
-import { firebaseConfigured, fbAuth } from "./lib/firebase";
+import { firebaseConfigured, fbAuth, missingFirebaseSettings } from "./lib/firebase";
 import { loadCloudProfile, loadCloudResults, saveCloudProfile, syncCloudResults } from "./lib/cloud";
 import { clearLocalData, hasSavedResults, isOnlySample, loadResults, mergeResults } from "./lib/storage";
 import type { Profile } from "./lib/profile";
@@ -59,7 +59,9 @@ export default function Root() {
   if (!firebaseConfigured) {
     return (
       <Message title="Setup needed">
-        Sign-in isn't configured for this site yet. Add the Firebase settings (VITE_FIREBASE_*) in Vercel, then redeploy.
+        Sign-in isn't configured for this site yet. These settings were missing when this version was built:
+        <ul>{missingFirebaseSettings.map((n) => <li key={n}><code>{n}</code></li>)}</ul>
+        Add them in Vercel for this environment (Production or Preview), then redeploy.
       </Message>
     );
   }
