@@ -3,7 +3,6 @@ import {
   EMPTY_MEDICATION,
   MED_LIMITS,
   cleanMedication,
-  isCurrent,
   medicationSummary,
   sortMedications,
   type Medication,
@@ -22,11 +21,8 @@ export function MedicationsCard({ state }: { state: MedicationsState }) {
   const { meds, status, onSave, onRemove, onRetry } = state;
   // "new" while adding, a medication id while editing, null otherwise.
   const [editing, setEditing] = useState<string | null>(null);
-  const [showPast, setShowPast] = useState(false);
 
   const sorted = sortMedications(meds);
-  const current = sorted.filter((m) => isCurrent(m));
-  const past = sorted.filter((m) => !isCurrent(m));
 
   function row(m: Medication) {
     if (editing === m.id) {
@@ -66,24 +62,14 @@ export function MedicationsCard({ state }: { state: MedicationsState }) {
       )}
       {status === "ready" && (
         <>
-          {current.length === 0 && editing !== "new" && (
-            <p className="muted">{past.length ? "No current medications." : "No medications added yet."}</p>
-          )}
-          {current.map(row)}
+          {sorted.length === 0 && editing !== "new" && <p className="muted">No medications added yet.</p>}
+          {sorted.map(row)}
           {editing === "new" ? (
             <MedicationForm initial={EMPTY_MEDICATION} onSave={onSave} onDone={() => setEditing(null)} />
           ) : (
             <button className="btn secondary no-print add-med" onClick={() => setEditing("new")} disabled={editing !== null}>
               Add medication
             </button>
-          )}
-          {past.length > 0 && (
-            <div className="past-meds">
-              <button className="link no-print" onClick={() => setShowPast(!showPast)}>
-                {showPast ? "Hide" : "Show"} past medications ({past.length})
-              </button>
-              {showPast && past.map(row)}
-            </div>
           )}
         </>
       )}
@@ -155,17 +141,6 @@ function MedicationForm({
           <input value={m.frequency} maxLength={MED_LIMITS.frequency} onChange={edit("frequency")} placeholder="e.g. once a day" />
         </label>
       </div>
-      <div className="med-form-pair">
-        <label>Start date
-          <input type="date" value={m.startDate} onChange={edit("startDate")} />
-        </label>
-        <label>Stop date <span className="muted">(if stopped)</span>
-          <input type="date" value={m.stopDate} onChange={edit("stopDate")} />
-        </label>
-      </div>
-      <label>What it's for
-        <input value={m.reason} maxLength={MED_LIMITS.reason} onChange={edit("reason")} placeholder="e.g. cholesterol" />
-      </label>
       <label>Notes
         <textarea value={m.notes} maxLength={MED_LIMITS.notes} onChange={edit("notes")} rows={2} />
       </label>
@@ -174,17 +149,16 @@ function MedicationForm({
         <div className="row">
           <button className="btn" type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
           <button className="btn secondary" type="button" disabled={busy} onClick={onDone}>Cancel</button>
+          {onRemove && (
+            <button className="btn danger" type="button" disabled={busy} onClick={() => setConfirmRemove(true)}>Remove</button>
+          )}
         </div>
       ) : (
         <div className="row">
+          <p className="confirm-text">Remove {initial.name || "this medication"}?</p>
           <button className="btn danger" type="button" disabled={busy} onClick={remove}>{busy ? "Removing…" : "Yes, remove"}</button>
           <button className="btn secondary" type="button" disabled={busy} onClick={() => setConfirmRemove(false)}>Keep it</button>
         </div>
-      )}
-      {onRemove && !confirmRemove && (
-        <button className="link danger-link" type="button" disabled={busy} onClick={() => setConfirmRemove(true)}>
-          Remove this medication
-        </button>
       )}
     </form>
   );

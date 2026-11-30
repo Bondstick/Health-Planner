@@ -28,7 +28,7 @@ import {
 import { answer, DISCLAIMER } from "./lib/chat";
 import { correlation, parseLifestyle, trajectory } from "./lib/trends";
 import lifestyleCsv from "./data/lifestyle_sample.csv?raw";
-import { isCurrent, type Medication } from "./lib/medications";
+import type { Medication } from "./lib/medications";
 import { MedicationsCard, type MedicationsState } from "./Medications";
 
 const LIFESTYLE = parseLifestyle(lifestyleCsv);
@@ -876,7 +876,7 @@ function VisitSummary({ results, meds, questions }: { results: Result[]; meds: M
   const cacheKey = (() => {
     const dates = results.map((r) => r.reportDate).sort();
     // A change to the medication list makes a fresh summary.
-    const medKey = meds.filter((d) => isCurrent(d)).map((d) => `${d.name}|${d.dose}|${d.frequency}|${d.startDate}`).sort().join(";");
+    const medKey = meds.map((d) => `${d.name}|${d.dose}|${d.frequency}`).sort().join(";");
     return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}:${medKey}`;
   })();
   const [text, setText] = useState<string | null>(() => {
@@ -900,8 +900,7 @@ function VisitSummary({ results, meds, questions }: { results: Result[]; meds: M
         body: JSON.stringify({
           markers,
           medications: meds
-            .filter((d) => isCurrent(d))
-            .map((d) => ({ name: d.name, dose: [d.dose, d.frequency].filter(Boolean).join(", "), startDate: d.startDate })),
+            .map((d) => ({ name: d.name, dose: [d.dose, d.frequency].filter(Boolean).join(", "), startDate: "" })),
           questions: questions.slice(0, 20),
         }),
       });
