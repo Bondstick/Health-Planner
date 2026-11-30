@@ -6,6 +6,7 @@
 //
 // For now this talks only to Epic's sandbox. Real hospitals come at go-live.
 import type { RawRow } from "./importRows";
+import { MED_LIMITS, type Medication } from "./medications";
 
 export const EPIC_SANDBOX = {
   name: "Epic sandbox (test patients)",
@@ -15,7 +16,7 @@ export const EPIC_SANDBOX = {
 };
 export type EpicServer = typeof EPIC_SANDBOX;
 
-export const EPIC_SCOPES = "openid fhirUser launch/patient patient/Patient.read patient/Observation.read";
+export const EPIC_SCOPES = "openid fhirUser launch/patient patient/Patient.read patient/Observation.read patient/MedicationRequest.read";
 export const CALLBACK_PATH = "/epic/callback";
 
 const PENDING_KEY = "epic-pending"; // set before leaving for MyChart
@@ -154,18 +155,26 @@ type Bundle = {
 
 const MAX_PAGES = 50;
 
-export async function fetchLabObservations(s: EpicSession): Promise<FhirObservation[]> {
-  const out: FhirObservation[] = [];
-  let url: string | undefined =
-    `${s.server.fhirBase}/Observation?` + new URLSearchParams({ patient: s.patient, category: "laboratory" }).toString();
+// Every page of a FHIR search, keeping only resources of the given type.
+async function searchAll<T>(s: EpicSession, type: string, params: Record<string, string>, what: string): Promise<T[]> {
+  const out: T[] = [];
+  let url: string | undefined = `${s.server.fhirBase}/${type}?` + new URLSearchParams({ patient: s.patient, ...params }).toString();
   for (let page = 0; url && page < MAX_PAGES; page++) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${s.accessToken}`, Accept: "application/fhir+json" } });
-    if (!res.ok) throw new Error(`Epic didn't return lab results (${res.status}).`);
+    if (!res.ok) throw new Error(`Epic didn't return ${what} (${res.status}).`);
     const b = (await res.json()) as Bundle;
-    for (const e of b.entry ?? []) if (e.resource?.resourceType === "Observation") out.push(e.resource as FhirObservation);
+    for (const e of b.entry ?? []) if (e.resource?.resourceType === type) out.push(e.resource as T);
     url = b.link?.find((l) => l.relation === "next")?.url;
   }
   return out;
+}
+
+export function fetchLabObservations(s: EpicSession): Promise<FhirObservation[]> {
+  return searchAll<FhirObservation>(s, "Observation", { category: "laboratory" }, "lab results");
+}
+
+export function fetchActiveMedicationRequests(s: EpicSession): Promise<FhirMedicationRequest[]> {
+  return searchAll<FhirMedicationRequest>(s, "MedicationRequest", { status: "active" }, "medications");
 }
 
 const FLAGS: Record<string, string> = {
@@ -231,4 +240,70 @@ export function observationsToRows(obs: FhirObservation[]): { rows: RawRow[]; un
     });
   }
   return { rows, unreadable: [...new Set(unreadable)] };
+}
+
+// ---------- medications ----------
+
+export type FhirMedicationRequest = {
+  resourceType: "MedicationRequest";
+  status?: string;
+  medicationCodeableConcept?: { text?: string; coding?: Coding[] };
+  medicationReference?: { display?: string };
+  dosageInstruction?: {
+    text?: string;
+    patientInstruction?: string;
+    timing?: { code?: { text?: string }; repeat?: { frequency?: number; period?: number; periodUnit?: string } };
+    asNeededBoolean?: boolean;
+    doseAndRate?: { doseQuantity?: Quantity }[];
+  }[];
+};
+
+const UNIT_WORD: Record<string, string> = { h: "hour", d: "day", wk: "week", mo: "month" };
+
+function frequencyOf(t: NonNullable<FhirMedicationRequest["dosageInstruction"]>[number] | undefined): string {
+  if (!t) return "";
+  const r = t.timing?.repeat;
+  let f = "";
+  if (r?.frequency && r.periodUnit && UNIT_WORD[r.periodUnit]) {
+    const period = r.period && r.period !== 1 ? `every ${r.period} ${UNIT_WORD[r.periodUnit]}s` : `a ${UNIT_WORD[r.periodUnit]}`;
+    const times = r.frequency === 1 ? "once" : r.frequency === 2 ? "twice" : `${r.frequency} times`;
+    f = `${times} ${period}`;
+  } else if (t.timing?.code?.text) {
+    f = t.timing.code.text;
+  }
+  if (t.asNeededBoolean) f = f ? `${f}, as needed` : "as needed";
+  return f;
+}
+
+const clip = (v: string, n: number) => (v.length > n ? v.slice(0, n - 1).trimEnd() + "…" : v);
+
+export type EpicMedication = { med: Medication; alreadyListed: boolean };
+
+// Active MedicationRequests -> medications in the app's own shape (name, dose,
+// how often, notes). One per name; names already in the list are flagged.
+export function medicationRequestsToMeds(reqs: FhirMedicationRequest[], existing: Medication[]): EpicMedication[] {
+  const have = new Set(existing.map((m) => m.name.trim().toLowerCase()));
+  const seen = new Set<string>();
+  const out: EpicMedication[] = [];
+  for (const r of reqs) {
+    if (r.status && r.status !== "active") continue;
+    const name = (r.medicationCodeableConcept?.text || r.medicationCodeableConcept?.coding?.find((c) => c.display)?.display || r.medicationReference?.display || "").trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    const d = r.dosageInstruction?.[0];
+    const q = d?.doseAndRate?.[0]?.doseQuantity;
+    const dose = typeof q?.value === "number" ? `${q.value}${q.unit ? " " + q.unit : ""}` : "";
+    const notes = (d?.patientInstruction || d?.text || "").trim();
+    out.push({
+      med: {
+        id: "",
+        name: clip(name, MED_LIMITS.name),
+        dose: clip(dose, MED_LIMITS.dose),
+        frequency: clip(frequencyOf(d), MED_LIMITS.frequency),
+        notes: clip(notes, MED_LIMITS.notes),
+      },
+      alreadyListed: have.has(name.toLowerCase()),
+    });
+  }
+  return out.sort((a, b) => a.med.name.localeCompare(b.med.name));
 }

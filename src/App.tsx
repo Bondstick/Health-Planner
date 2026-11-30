@@ -788,7 +788,7 @@ function AddResults({
   return (
     <section>
       <h1>{ADD_PAGE}</h1>
-      <EpicImport existing={existing} onSave={onSave} />
+      <EpicImport existing={existing} medications={medications} onSave={onSave} />
       <PdfImport existing={existing} onSave={onSave} personName={personName} />
       <ReportImport existing={existing} onSave={onSave} personName={personName} />
       <div className="card">

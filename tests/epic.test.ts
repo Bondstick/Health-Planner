@@ -61,3 +61,30 @@ describe("Epic lab results", () => {
     expect(Array.isArray(saved) && saved[0]).toMatchObject({ clinicName: "MyChart", reportDate: "2023-06-01", value: 5.9, referenceHigh: 5.6, flag: "High" });
   });
 });
+
+import { medicationRequestsToMeds, type FhirMedicationRequest } from "../src/lib/epic";
+
+describe("Epic medications", () => {
+  const req = (r: Partial<FhirMedicationRequest>): FhirMedicationRequest => ({ resourceType: "MedicationRequest", status: "active", ...r });
+
+  it("maps name, dose, how often and the instructions", () => {
+    const meds = medicationRequestsToMeds(
+      [
+        req({
+          medicationCodeableConcept: { text: "atorvastatin 20 MG tablet" },
+          dosageInstruction: [{ text: "Take 1 tablet by mouth daily", timing: { repeat: { frequency: 1, period: 1, periodUnit: "d" } }, doseAndRate: [{ doseQuantity: { value: 20, unit: "mg" } }] }],
+        }),
+        req({ medicationReference: { display: "Metformin 500 MG" }, dosageInstruction: [{ timing: { repeat: { frequency: 2, period: 1, periodUnit: "d" } } }] }),
+        req({ medicationReference: { display: "Albuterol inhaler" }, dosageInstruction: [{ asNeededBoolean: true, timing: { code: { text: "Every 4 hours" } } }] }),
+        req({ status: "stopped", medicationReference: { display: "Old drug" } }),
+      ],
+      [{ id: "1", name: "Metformin 500 mg", dose: "", frequency: "", notes: "" }],
+    );
+    expect(meds.map((m) => [m.med.name, m.med.dose, m.med.frequency, m.alreadyListed])).toEqual([
+      ["Albuterol inhaler", "", "Every 4 hours, as needed", false],
+      ["atorvastatin 20 MG tablet", "20 mg", "once a day", false],
+      ["Metformin 500 MG", "", "twice a day", true],
+    ]);
+    expect(meds[1].med.notes).toBe("Take 1 tablet by mouth daily");
+  });
+});
