@@ -111,3 +111,14 @@ describe("import rules", () => {
     expect(parseHeaderDate("Component")).toBeNull();
   });
 });
+
+describe("sample data", () => {
+  it("is recognised only while nothing else is saved", async () => {
+    const { isOnlySample, loadSample } = await import("../src/lib/storage");
+    const sample = loadSample();
+    expect(isOnlySample(sample)).toBe(true);
+    expect(isOnlySample([])).toBe(false);
+    const own: Result = { ...sample[0], clinicName: "Test Clinic" };
+    expect(isOnlySample([...sample, own])).toBe(false);
+  });
+});

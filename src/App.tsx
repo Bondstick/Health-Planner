@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { MARKERS, allMarkers, findMarker, markerFor, rangeLabel } from "./lib/markers";
-import { hasSavedResults, loadProfile, loadResults, loadSample, mergeResults, saveProfile, saveResults, type Profile } from "./lib/storage";
+import { hasSavedResults, isOnlySample, loadProfile, loadResults, loadSample, mergeResults, saveProfile, saveResults, type Profile } from "./lib/storage";
 import type { Marker, Result } from "./lib/types";
 import {
   explain,
@@ -80,12 +80,15 @@ export default function App() {
           <AddResults
             existing={results}
             onSave={(rows) => {
+              // The first real import replaces the demo sample instead of mixing with it.
+              const replaceSample = isOnlySample(results);
               // Merge by marker and date; results already saved are skipped.
-              const merged = mergeResults(results, rows);
+              const merged = mergeResults(replaceSample ? [] : results, rows);
               setResults(merged.results);
               setNotice(
                 `Saved ${merged.added} ${merged.added === 1 ? "result" : "results"}` +
-                  (merged.skipped ? `, skipped ${merged.skipped} already saved.` : "."),
+                  (merged.skipped ? `, skipped ${merged.skipped} already saved.` : ".") +
+                  (replaceSample ? " The sample data was removed. You can load it again under Settings." : ""),
               );
               setTab("home");
             }}

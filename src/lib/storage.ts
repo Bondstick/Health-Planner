@@ -115,3 +115,11 @@ export function mergeResults(existing: Result[], incoming: Result[]): { results:
   }
   return { results: out, added: out.length - existing.length, skipped };
 }
+
+// True when every saved result is from the demo sample (and there is at least one).
+// The first real import then replaces the sample instead of mixing with it.
+export function isOnlySample(results: Result[]): boolean {
+  if (results.length === 0) return false;
+  const sample = new Set(loadSample().map((r) => `${resultKey(r)}|${r.clinicName}`));
+  return results.every((r) => sample.has(`${resultKey(r)}|${r.clinicName}`));
+}
