@@ -85,6 +85,22 @@ export function mergeResults(existing: Result[], incoming: Result[]): { results:
   return { results: out, added: out.length - existing.length, skipped };
 }
 
+// The made-up demo sample rows: same marker, date, value and (fictional) clinic.
+function sampleKeys(): Set<string> {
+  return new Set(loadSample().map((r) => `${resultKey(r)}|${r.clinicName}`));
+}
+
+export function isSampleResult(r: Result, keys: Set<string> = sampleKeys()): boolean {
+  return keys.has(`${resultKey(r)}|${r.clinicName}`);
+}
+
+// Drops any demo sample rows. Older versions of the app loaded the sample
+// automatically, so a browser can hold sample rows mixed in with real ones.
+export function withoutSample(results: Result[]): Result[] {
+  const keys = sampleKeys();
+  return results.filter((r) => !isSampleResult(r, keys));
+}
+
 // True when every saved result is from the demo sample (and there is at least one).
 // The first real import then replaces the sample instead of mixing with it.
 export function isOnlySample(results: Result[]): boolean {

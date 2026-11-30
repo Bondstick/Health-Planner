@@ -4,7 +4,7 @@ import App from "./App";
 import { AuthScreen, FinishProfile, MoveLocalData, takePendingProfile } from "./Account";
 import { firebaseConfigured, fbAuth, missingFirebaseSettings } from "./lib/firebase";
 import { loadCloudProfile, loadCloudResults, saveCloudProfile, syncCloudResults } from "./lib/cloud";
-import { clearLocalData, hasSavedResults, isOnlySample, loadResults, mergeResults } from "./lib/storage";
+import { clearLocalData, hasSavedResults, loadResults, mergeResults, withoutSample } from "./lib/storage";
 import type { Profile } from "./lib/profile";
 import type { Result } from "./lib/types";
 
@@ -13,8 +13,7 @@ type Loaded = { profile: Profile | null; results: Result[]; local: Result[] };
 // Results this browser saved before accounts existed. The demo sample doesn't count.
 function oldLocalResults(): Result[] {
   if (!hasSavedResults()) return [];
-  const local = loadResults();
-  return isOnlySample(local) ? [] : local;
+  return withoutSample(loadResults());
 }
 
 export default function Root() {
@@ -38,6 +37,13 @@ export default function Root() {
     (async () => {
       try {
         let [profile, results] = await Promise.all([loadCloudProfile(user.uid), loadCloudResults(user.uid)]);
+        // The app no longer loads demo data, so sample rows in an account are leftovers
+        // moved in from an older browser copy. Remove them.
+        const clean = withoutSample(results);
+        if (clean.length !== results.length) {
+          await syncCloudResults(user.uid, results, clean);
+          results = clean;
+        }
         // Just signed up: save the details from the sign-up form.
         const pending = takePendingProfile();
         if (!profile && pending) {

@@ -54,3 +54,12 @@ describe("diffResults", () => {
     expect(diffResults([a], [{ ...a }])).toEqual({ put: [], remove: [] });
   });
 });
+
+describe("withoutSample", () => {
+  it("drops demo sample rows and keeps real ones", async () => {
+    const { loadSample, withoutSample } = await import("../src/lib/storage");
+    const sample = loadSample();
+    const real = r("LDL cholesterol", "2025-03-01", 131);
+    expect(withoutSample([...sample, real])).toEqual([real]);
+  });
+});
