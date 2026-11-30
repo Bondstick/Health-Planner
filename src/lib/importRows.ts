@@ -20,8 +20,8 @@ export type ImportRow = {
   // previous result quoted on a newer report), so a blank flag says nothing.
   flagKnown: boolean;
   // "device": read by the on-device parser, which sees every flag, so a blank
-  // flag means the lab did not flag it. "ai": a blank flag only means none was found.
-  source: "device" | "ai";
+  // flag means the lab did not flag it. "ai" and "epic": a blank flag only means none was found.
+  source: "device" | "ai" | "epic";
 };
 
 export type RawRow = {

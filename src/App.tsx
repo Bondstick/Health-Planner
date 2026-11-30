@@ -40,6 +40,8 @@ import { PdfImport } from "./PdfImport";
 import { Chart } from "./Chart";
 import { scrubText } from "./lib/scrub";
 import { ImportReview } from "./ImportReview";
+import { EpicImport } from "./EpicImport";
+import { hasEpicReturn } from "./lib/epic";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 
 type Tab = "home" | "add" | "visit" | "ask" | "settings";
@@ -59,7 +61,8 @@ export default function App({
   onSignOut: () => Promise<void>;
 }) {
   const [results, setResults] = useState<Result[]>(initialResults);
-  const [tab, setTab] = useState<Tab>("home");
+  // Coming back from MyChart: open My Data, where the import finishes.
+  const [tab, setTab] = useState<Tab>(() => (hasEpicReturn() ? "add" : "home"));
   const [openMarker, setOpenMarker] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const name = profile.name;
@@ -785,6 +788,7 @@ function AddResults({
   return (
     <section>
       <h1>{ADD_PAGE}</h1>
+      <EpicImport existing={existing} onSave={onSave} />
       <PdfImport existing={existing} onSave={onSave} personName={personName} />
       <ReportImport existing={existing} onSave={onSave} personName={personName} />
       <div className="card">
