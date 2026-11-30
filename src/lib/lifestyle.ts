@@ -158,3 +158,48 @@ export function chartPosition(reportDates: string[], date: string): number | nul
   }
   return null;
 }
+
+// The same changes as habitChanges, in sentence form, e.g. "exercise went from 60 to 150 min/week".
+function changePhrases(a: Habits, b: Habits): string[] {
+  const num = (name: string, unit: string, x: number | null, y: number | null): string | null => {
+    if (x === y || x === null || y === null) return null; // need a before and after value
+    return `${name} went from ${x} to ${y} ${unit}`;
+  };
+  return [
+    num("exercise", "min/week", a.exerciseMinutes, b.exerciseMinutes),
+    num("sleep", "hours/night", a.sleepHours, b.sleepHours),
+    a.smoking && b.smoking && a.smoking !== b.smoking ? `smoking changed from ${SMOKING_TEXT[a.smoking]} to ${SMOKING_TEXT[b.smoking]}` : null,
+    num("alcohol", "drinks/week", a.alcoholPerWeek, b.alcoholPerWeek),
+    a.diet !== b.diet && b.diet ? `diet changed to "${b.diet.length > 40 ? b.diet.slice(0, 39) + "…" : b.diet}"` : null,
+  ].filter((p): p is string => p !== null);
+}
+
+type Reading = { reportDate: string; value: number };
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+// For each habit change, compares the last lab result on or before it with the first result
+// after it. Only changes with a reading on both sides are included. This describes timing
+// (an association), never a cause.
+export function habitCorrelations(history: Reading[], markerName: string, unit: string, list: HabitSnapshot[]): string[] {
+  const sorted = sortSnapshots(list);
+  const readings = [...history].sort((a, b) => a.reportDate.localeCompare(b.reportDate));
+  const out: string[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const phrases = changePhrases(sorted[i - 1], sorted[i]);
+    if (phrases.length === 0) continue;
+    const date = sorted[i].date;
+    const before = [...readings].reverse().find((r) => r.reportDate <= date);
+    const after = readings.find((r) => r.reportDate > date);
+    if (!before || !after) continue;
+    const diff = round1(after.value - before.value);
+    const moved = diff === 0 ? `stayed at ${after.value} ${unit}` : `${diff < 0 ? "fell" : "rose"} ${Math.abs(diff)} ${unit} (${before.value} → ${after.value})`;
+    const habit = phrases.join(" and ");
+    out.push(
+      `${markerName} ${moved} from ${monthYear(before.reportDate)} to ${monthYear(after.reportDate)}, after ${habit} in ${monthYear(date)}.`,
+    );
+  }
+  return out;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_HABITS, chartPosition, cleanHabits, habitChanges, habitLines, habitsToForm, latestSnapshot, type HabitSnapshot } from "../src/lib/lifestyle";
+import { EMPTY_HABITS, chartPosition, cleanHabits, habitChanges, habitCorrelations, habitLines, habitsToForm, latestSnapshot, type HabitSnapshot } from "../src/lib/lifestyle";
 
 const snap = (date: string, extra: Partial<HabitSnapshot>): HabitSnapshot => ({ ...EMPTY_HABITS, date, ...extra });
 const form = (extra: Partial<ReturnType<typeof habitsToForm>>) => ({ ...habitsToForm(EMPTY_HABITS), ...extra });
@@ -48,5 +48,30 @@ describe("chartPosition", () => {
   it("is null outside the charted range", () => {
     expect(chartPosition(dates, "2022-12-31")).toBeNull();
     expect(chartPosition(dates, "2025-06-01")).toBeNull();
+  });
+});
+
+describe("habitCorrelations", () => {
+  const snaps = [
+    snap("2024-01-05", { exerciseMinutes: 60, sleepHours: 6 }),
+    snap("2025-03-10", { exerciseMinutes: 150, sleepHours: 6 }),
+  ];
+  const ldl = [
+    { reportDate: "2023-06-01", value: 150 },
+    { reportDate: "2024-11-01", value: 140 },
+    { reportDate: "2025-08-01", value: 122 },
+  ];
+  it("compares the results just before and after a habit change", () => {
+    expect(habitCorrelations(ldl, "LDL cholesterol", "mg/dL", snaps)).toEqual([
+      "LDL cholesterol fell 18 mg/dL (140 → 122) from Nov 2024 to Aug 2025, after exercise went from 60 to 150 min/week in Mar 2025.",
+    ]);
+  });
+  it("needs a result on both sides of the change", () => {
+    expect(habitCorrelations(ldl.slice(0, 2), "LDL cholesterol", "mg/dL", snaps)).toEqual([]);
+    expect(habitCorrelations(ldl, "LDL cholesterol", "mg/dL", snaps.slice(0, 1))).toEqual([]);
+  });
+  it("skips a change with no before value", () => {
+    const s2 = [snap("2024-01-05", { sleepHours: 6 }), snap("2025-03-10", { sleepHours: 6, exerciseMinutes: 150 })];
+    expect(habitCorrelations(ldl, "LDL cholesterol", "mg/dL", s2)).toEqual([]);
   });
 });
