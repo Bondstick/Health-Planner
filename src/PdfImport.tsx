@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ImportReview } from "./ImportReview";
 import { readPdfFile } from "./lib/pdfBrowser";
 import { parseResultTrends } from "./lib/resultTrends";
+import { parseLabcorp } from "./lib/labcorp";
+import { scrubText } from "./lib/scrub";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 import type { Result } from "./lib/types";
 
@@ -16,7 +18,15 @@ type State =
 
 // Upload a lab report PDF. Known layouts are read on this device; anything else
 // can be sent to the AI, but only after the person agrees.
-export function PdfImport({ existing, onSave }: { existing: Result[]; onSave: (rows: Result[]) => void }) {
+export function PdfImport({
+  existing,
+  onSave,
+  personName,
+}: {
+  existing: Result[];
+  onSave: (rows: Result[]) => void;
+  personName: string; // taken out of any text sent to the AI
+}) {
   const [state, setState] = useState<State>({ step: "idle" });
 
   async function pick(file: File | undefined) {
@@ -24,7 +34,9 @@ export function PdfImport({ existing, onSave }: { existing: Result[]; onSave: (r
     setState({ step: "reading", what: "Reading the PDF on this device…" });
     try {
       const content = await readPdfFile(file);
-      const parsed = parseResultTrends(content.pages);
+      // Known layouts, read on this device: the clinic's "Result Trends", then Labcorp's "Patient Report".
+      const trends = parseResultTrends(content.pages);
+      const parsed = trends.recognized && trends.rows.length > 0 ? trends : parseLabcorp(content.pages);
       if (parsed.recognized && parsed.rows.length > 0) {
         const note = parsed.unreadable.length
           ? `Not added (no number): ${parsed.unreadable.slice(0, 5).join("; ")}${parsed.unreadable.length > 5 ? "…" : ""}`
@@ -33,7 +45,7 @@ export function PdfImport({ existing, onSave }: { existing: Result[]; onSave: (r
       } else if (content.text.trim().length < 20) {
         setState({ step: "error", message: "This PDF has no readable text. It may be a scanned image, which the app can't read yet." });
       } else {
-        setState({ step: "unknown", text: content.text, fileName: file.name });
+        setState({ step: "unknown", text: scrubText(content.text, personName), fileName: file.name });
       }
     } catch (e) {
       setState({ step: "error", message: `Could not open this PDF (${(e as Error).message}).` });
@@ -84,7 +96,14 @@ export function PdfImport({ existing, onSave }: { existing: Result[]; onSave: (r
       {state.step === "unknown" && (
         <>
           <p>The app doesn't know the layout of {state.fileName}, so it can't read it on this device.</p>
-          <p className="muted">It can send the PDF's text to the AI service (Google Gemini) to read instead. Lines with a date of birth or record number are left out, but the rest of the report, including your name, is sent.</p>
+          <p className="muted">
+            It can send the PDF's text to the AI service (Google Gemini) to read instead. Your name, date of birth, age, sex, address,
+            phone and any patient or account numbers are taken out first. Check the text below before you send it.
+          </p>
+          <details className="ai-preview">
+            <summary>See exactly what will be sent</summary>
+            <pre>{state.text}</pre>
+          </details>
           <div className="row">
             <button className="btn" onClick={() => sendToAi(state.text)}>Send text to AI</button>
             <button className="btn secondary" onClick={() => setState({ step: "idle" })}>Cancel</button>
