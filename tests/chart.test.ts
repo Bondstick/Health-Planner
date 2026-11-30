@@ -33,15 +33,40 @@ describe("trend chart", () => {
     }
   });
 
-  it("puts no range label inside the plot, and names each report's range in the legend", () => {
+  it("puts no range label inside the plot, and names the latest range and older ones in the legend", () => {
     const html = render();
     const svg = html.slice(0, html.indexOf("</svg>"));
     expect(svg).not.toMatch(/Normal range/);
-    expect(html).toContain("30–100, 30–80, 20–100");
+    expect(html).toContain("Normal range 20–100 ng/mL, from your latest report that printed one (2026-11-14)");
+    expect(html).toContain("Older reports printed 30–100, 30–80");
     expect(html).toContain("a general guide, not from your lab");
   });
 
-  it("draws one range band per reading", () => {
-    expect(render().match(/class="ref-band"/g)).toHaveLength(5);
+  it("draws a full grid and the latest normal-range limits as dashed lines, without shaded blocks", () => {
+    const html = render();
+    expect(html).not.toMatch(/ref-band|out-zone/);
+    expect(html.match(/class="limit-line"/g)).toHaveLength(1); // 20; 100 is above the chart
+    expect(html).toContain("The 100 limit is above the chart");
+    expect((html.match(/class="grid"/g) ?? []).length).toBeGreaterThan(8);
+    expect(html).toContain("Nov &#x27;26");
+  });
+
+  it("colours each dot by its own report and shows that report's range in the tooltip", () => {
+    const html = render();
+    expect(html.match(/class="dot out"/g)).toHaveLength(4);
+    expect(html).toContain("2023-12-01: 17.4 ng/mL, normal range on this report 30–80 (Low)");
+  });
+
+  it("draws one dashed limit at the high end for a range like LDL's ≤99", () => {
+    const ldl: Result[] = [
+      ["2022-03-01", 143, "High"], ["2023-03-01", 130, "High"], ["2026-11-01", 83, ""],
+    ].map(([reportDate, value, flag]) => ({
+      reportDate: reportDate as string, value: value as number, flag: flag as string,
+      referenceLow: null, referenceHigh: 99, clinicName: "Lab", markerName: "LDL", unit: "mg/dL",
+    }));
+    const html = renderToStaticMarkup(createElement(Chart, { history: ldl, changes: [], optLow: null, optHigh: null, unit: "mg/dL" }));
+    expect(html.match(/class="limit-line"/g)).toHaveLength(1);
+    expect(html).toMatch(/High limit<\/title>99/);
+    expect(html).toContain("Normal range ≤99 mg/dL");
   });
 });
