@@ -16,6 +16,9 @@ export type ImportRow = {
   referenceLow: number | null;
   referenceHigh: number | null;
   flag: string;
+  // False when the report gives no flag for this result at all (for example a
+  // previous result quoted on a newer report), so a blank flag says nothing.
+  flagKnown: boolean;
   // "device": read by the on-device parser, which sees every flag, so a blank
   // flag means the lab did not flag it. "ai": a blank flag only means none was found.
   source: "device" | "ai";
@@ -56,6 +59,7 @@ export function toImportRows(rows: RawRow[], existing: Result[], source: ImportR
       referenceLow: r.referenceLow,
       referenceHigh: r.referenceHigh,
       flag: r.flag ?? "",
+      flagKnown: r.flag !== undefined,
       source,
     });
   }
@@ -84,7 +88,7 @@ export function toResults(rows: ImportRow[], clinicName: string): Result[] | str
       referenceLow: noRange && known ? known.referenceLow : r.referenceLow,
       referenceHigh: noRange && known ? known.referenceHigh : r.referenceHigh,
       ...(r.rangeText ? { rangeText: r.rangeText } : {}),
-      ...(r.flag || r.source === "device" ? { flag: r.flag } : {}),
+      ...(r.flag || (r.source === "device" && r.flagKnown) ? { flag: r.flag } : {}),
     });
   }
   if (out.length === 0) return "No results are ticked.";

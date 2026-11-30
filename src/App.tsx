@@ -37,6 +37,7 @@ import { MedicationsCard, type MedicationsState } from "./Medications";
 // Key metrics whose trend charts show habit-change markers.
 const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
 import { PdfImport } from "./PdfImport";
+import { scrubText } from "./lib/scrub";
 import { ImportReview } from "./ImportReview";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 
@@ -200,6 +201,7 @@ export default function App({
         {tab === "add" && (
           <AddResults
             existing={results}
+            personName={profile.name}
             medications={medications}
             habits={habits}
             onSave={(rows) => {
@@ -729,7 +731,7 @@ function Chart({
   );
 }
 
-function ReportImport({ existing, onSave }: { existing: Result[]; onSave: (rows: Result[]) => void }) {
+function ReportImport({ existing, onSave, personName }: { existing: Result[]; onSave: (rows: Result[]) => void; personName: string }) {
   const [text, setText] = useState("");
   const [answers, setAnswers] = useState<{ question: string; answer: string }[]>([]);
   const [questions, setQuestions] = useState<string[]>([]);
@@ -745,7 +747,8 @@ function ReportImport({ existing, onSave }: { existing: Result[]; onSave: (rows:
       const res = await fetch("/api/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, answers: nextAnswers }),
+        // Personal details are taken out before the text leaves this device.
+        body: JSON.stringify({ text: scrubText(text, personName), answers: nextAnswers }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not read the report");
@@ -834,11 +837,13 @@ function ReportImport({ existing, onSave }: { existing: Result[]; onSave: (rows:
 
 function AddResults({
   existing,
+  personName,
   medications,
   habits,
   onSave,
 }: {
   existing: Result[];
+  personName: string;
   medications: MedicationsState;
   habits: HabitsState;
   onSave: (rows: Result[]) => void;
@@ -878,8 +883,8 @@ function AddResults({
   return (
     <section>
       <h1>{ADD_PAGE}</h1>
-      <PdfImport existing={existing} onSave={onSave} />
-      <ReportImport existing={existing} onSave={onSave} />
+      <PdfImport existing={existing} onSave={onSave} personName={personName} />
+      <ReportImport existing={existing} onSave={onSave} personName={personName} />
       <div className="card">
         <h2>Enter results by hand</h2>
         <label>Report date
