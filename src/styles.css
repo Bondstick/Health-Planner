@@ -178,3 +178,11 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .review-table .badge { display: inline-block; margin-top: 4px; }
 .printed-name { display: block; font-size: 12px; }
 .skipped-row td { opacity: 0.55; }
+
+/* Sign-up, login and account */
+.btn.full { width: 100%; }
+.form-error { color: #8a2d26; background: #fbeceb; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.form-info { color: #1d5fb8; background: #e3f2fb; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.auth-links { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 16px; }
+.link { background: none; border: 0; padding: 10px 0; min-height: 44px; font: inherit; color: #1d5fb8; cursor: pointer; text-align: left; }
+.danger-link { color: #8a2d26; display: block; }
