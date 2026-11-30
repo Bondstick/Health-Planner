@@ -47,6 +47,20 @@ export default function App({
   const name = profile.name;
   const [notice, setNotice] = useState<string | null>(null);
 
+  function loadSampleData() {
+    try {
+      const sample = loadSample();
+      if (sample.length === 0) throw new Error("the sample file is empty");
+      setResults(sample);
+      const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
+      setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
+      setOpenMarker(null);
+      setTab("home");
+    } catch (err) {
+      setNotice(`Could not load the sample data: ${(err as Error).message}`);
+    }
+  }
+
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
     setNotice(null);
@@ -91,7 +105,7 @@ export default function App({
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => setTab("add")} onGoDemo={() => setTab("demo")} />
+            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => go("add")} onLoadSample={loadSampleData} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -132,19 +146,7 @@ export default function App({
                 setNotice("Couldn't save your profile. Check your connection and try again.");
               }
             }}
-            onLoad={() => {
-              try {
-                const sample = loadSample();
-                if (sample.length === 0) throw new Error("the sample file is empty");
-                setResults(sample);
-                const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
-                setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
-                setOpenMarker(null);
-                setTab("home");
-              } catch (err) {
-                setNotice(`Could not load the sample data: ${(err as Error).message}`);
-              }
-            }}
+            onLoad={loadSampleData}
             onClear={() => {
               setResults([]);
               setNotice("All data cleared.");
@@ -202,14 +204,14 @@ function Home({
   profile,
   onOpen,
   onGoAdd,
-  onGoDemo,
+  onLoadSample,
 }: {
   results: Result[];
   name: string;
   profile: Profile;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
-  onGoDemo: () => void;
+  onLoadSample: () => void;
 }) {
   const [query, setQuery] = useState("");
 
@@ -219,11 +221,12 @@ function Home({
         <p className="greeting">{greeting()}{name ? `, ${name}` : ""}</p>
         <h1>Your health numbers</h1>
         <div className="card">
-          <p>No results yet.</p>
+          <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
           <div className="row">
-            <button className="btn" onClick={onGoDemo}>Load sample data</button>
-            <button className="btn secondary" onClick={onGoAdd}>Add results</button>
+            <button className="btn" onClick={onGoAdd}>Import a PDF</button>
+            <button className="btn secondary" onClick={onLoadSample}>Load sample data</button>
           </div>
+          <p className="muted small">Sample data is made up, for trying the app.</p>
         </div>
       </section>
     );
