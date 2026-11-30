@@ -122,8 +122,16 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 }
 
 .meds-card h2 { margin-bottom: 6px; }
-.med-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid #e4e8ec; }
+.med-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid #e4e8ec; }
 .med-row:first-of-type { border-top: 0; }
+.med-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: break-word; }
+.med-text .small { margin: 0; }
+.med-row .link { padding: 0 4px; min-height: 32px; flex-shrink: 0; }
+.add-med { width: 100%; margin-top: 8px; }
+.past-meds { margin-top: 4px; }
+.med-form { border: 1px solid #e4e8ec; border-radius: 12px; padding: 12px; margin: 8px 0; background: #f8fafb; }
+.med-form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.med-form-pair label { min-width: 0; }
 .small { font-size: 13px; margin: 8px 0 0; }
 .more-link { display: block; width: 100%; text-align: center; padding: 10px 0 0; font-weight: 600; }
 .how-card ul { margin: 0; padding-left: 18px; }

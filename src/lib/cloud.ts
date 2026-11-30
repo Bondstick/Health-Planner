@@ -1,9 +1,11 @@
 // Saves each user's profile and parsed lab results in Firestore:
 //   users/{uid}               profile (name, date of birth, gender)
 //   users/{uid}/results/{id}  one document per result
+//   users/{uid}/medications/{id}  one document per medication the user added
 // Only parsed results are stored, never the PDF files.
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { fbDb } from "./firebase";
+import type { Medication } from "./medications";
 import { EMPTY_PROFILE, type Profile } from "./profile";
 import { resultKey } from "./storage";
 import type { Result } from "./types";
@@ -80,9 +82,47 @@ export async function syncCloudResults(uid: string, before: Result[], after: Res
   }
 }
 
-// Deletes the profile and every saved result for this user.
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+export async function loadCloudMedications(uid: string): Promise<Medication[]> {
+  const snap = await getDocs(collection(fbDb(), "users", uid, "medications"));
+  return snap.docs.map((d) => {
+    const m = d.data();
+    return {
+      id: d.id,
+      name: str(m.name),
+      dose: str(m.dose),
+      frequency: str(m.frequency),
+      startDate: str(m.startDate),
+      stopDate: str(m.stopDate),
+      reason: str(m.reason),
+      notes: str(m.notes),
+    };
+  });
+}
+
+export async function saveCloudMedication(uid: string, m: Medication): Promise<void> {
+  const { id, ...fields } = m;
+  await setDoc(doc(fbDb(), "users", uid, "medications", id), { ...fields, savedAt: serverTimestamp() });
+}
+
+export async function deleteCloudMedication(uid: string, id: string): Promise<void> {
+  await deleteDoc(doc(fbDb(), "users", uid, "medications", id));
+}
+
+export async function deleteAllCloudMedications(uid: string): Promise<void> {
+  const meds = await loadCloudMedications(uid);
+  for (let i = 0; i < meds.length; i += BATCH) {
+    const b = writeBatch(fbDb());
+    meds.slice(i, i + BATCH).forEach((m) => b.delete(doc(fbDb(), "users", uid, "medications", m.id)));
+    await b.commit();
+  }
+}
+
+// Deletes the profile, every saved result and every medication for this user.
 export async function deleteAllCloudData(uid: string): Promise<void> {
   const results = await loadCloudResults(uid);
   await syncCloudResults(uid, results, []);
+  await deleteAllCloudMedications(uid);
   await deleteDoc(doc(fbDb(), "users", uid));
 }
