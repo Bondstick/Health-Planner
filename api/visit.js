@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   const safeMeds = (Array.isArray(medications) ? medications : [])
     .filter((d) => d && typeof d.name === "string" && typeof d.dose === "string" && typeof d.startDate === "string")
     .slice(0, 10)
-    .map((d) => `${d.name.slice(0, 60)}, ${d.dose.slice(0, 60)}, started ${d.startDate.slice(0, 10)}`);
+    .map((d) => [d.name.slice(0, 60), d.dose.slice(0, 60), d.startDate ? `started ${d.startDate.slice(0, 10)}` : ""].filter(Boolean).join(", "));
   const safeQuestions = (Array.isArray(questions) ? questions : [])
     .filter((q) => typeof q === "string")
     .slice(0, 20)

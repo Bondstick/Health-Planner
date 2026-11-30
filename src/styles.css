@@ -128,7 +128,7 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .med-text .small { margin: 0; }
 .med-row .link { padding: 0 4px; min-height: 32px; flex-shrink: 0; }
 .add-med { width: 100%; margin-top: 8px; }
-.past-meds { margin-top: 4px; }
+.confirm-text { flex-basis: 100%; margin: 0 0 4px; font-weight: 600; }
 .med-form { border: 1px solid #e4e8ec; border-radius: 12px; padding: 12px; margin: 8px 0; background: #f8fafb; }
 .med-form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .med-form-pair label { min-width: 0; }

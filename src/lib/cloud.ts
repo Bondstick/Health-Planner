@@ -93,9 +93,6 @@ export async function loadCloudMedications(uid: string): Promise<Medication[]> {
       name: str(m.name),
       dose: str(m.dose),
       frequency: str(m.frequency),
-      startDate: str(m.startDate),
-      stopDate: str(m.stopDate),
-      reason: str(m.reason),
       notes: str(m.notes),
     };
   });
@@ -103,7 +100,15 @@ export async function loadCloudMedications(uid: string): Promise<Medication[]> {
 
 export async function saveCloudMedication(uid: string, m: Medication): Promise<void> {
   const { id, ...fields } = m;
-  await setDoc(doc(fbDb(), "users", uid, "medications", id), { ...fields, savedAt: serverTimestamp() });
+  // startDate, stopDate and reason are no longer asked for. They're saved empty so the
+  // published Firestore rules, which still expect them, keep accepting the write.
+  await setDoc(doc(fbDb(), "users", uid, "medications", id), {
+    ...fields,
+    startDate: "",
+    stopDate: "",
+    reason: "",
+    savedAt: serverTimestamp(),
+  });
 }
 
 export async function deleteCloudMedication(uid: string, id: string): Promise<void> {
