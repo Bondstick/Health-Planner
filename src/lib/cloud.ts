@@ -2,9 +2,11 @@
 //   users/{uid}               profile (name, date of birth, gender)
 //   users/{uid}/results/{id}  one document per result
 //   users/{uid}/medications/{id}  one document per medication the user added
+//   users/{uid}/lifestyle/{date}  one snapshot of the user's habits per day they were saved
 // Only parsed results are stored, never the PDF files.
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { fbDb } from "./firebase";
+import type { HabitSnapshot, Habits, Smoking } from "./lifestyle";
 import type { Medication } from "./medications";
 import { EMPTY_PROFILE, type Profile } from "./profile";
 import { resultKey } from "./storage";
@@ -124,10 +126,43 @@ export async function deleteAllCloudMedications(uid: string): Promise<void> {
   }
 }
 
-// Deletes the profile, every saved result and every medication for this user.
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const SMOKING: Smoking[] = ["", "never", "former", "current"];
+
+export async function loadCloudHabits(uid: string): Promise<HabitSnapshot[]> {
+  const snap = await getDocs(collection(fbDb(), "users", uid, "lifestyle"));
+  return snap.docs.map((d) => {
+    const h = d.data();
+    return {
+      date: d.id,
+      exerciseMinutes: num(h.exerciseMinutes),
+      sleepHours: num(h.sleepHours),
+      smoking: SMOKING.includes(h.smoking) ? h.smoking : "",
+      alcoholPerWeek: num(h.alcoholPerWeek),
+      diet: str(h.diet),
+    };
+  });
+}
+
+// One snapshot per day: saving again on the same day replaces that day's snapshot.
+export async function saveCloudHabits(uid: string, date: string, h: Habits): Promise<void> {
+  await setDoc(doc(fbDb(), "users", uid, "lifestyle", date), { ...h, savedAt: serverTimestamp() });
+}
+
+async function deleteAllCloudHabits(uid: string): Promise<void> {
+  const list = await loadCloudHabits(uid);
+  for (let i = 0; i < list.length; i += BATCH) {
+    const b = writeBatch(fbDb());
+    list.slice(i, i + BATCH).forEach((h) => b.delete(doc(fbDb(), "users", uid, "lifestyle", h.date)));
+    await b.commit();
+  }
+}
+
+// Deletes the profile, every saved result, medication and habit snapshot for this user.
 export async function deleteAllCloudData(uid: string): Promise<void> {
   const results = await loadCloudResults(uid);
   await syncCloudResults(uid, results, []);
   await deleteAllCloudMedications(uid);
+  await deleteAllCloudHabits(uid);
   await deleteDoc(doc(fbDb(), "users", uid));
 }
