@@ -1,6 +1,6 @@
 // Vercel serverless function. Writes a visit summary from the app's data.
 // Keeps the Gemini key on the server.
-// POST { markers: [{name, unit, latest, date, low, high, status, trend}], medications: [{name, dose, startDate}], questions: [string] }
+// POST { markers: [{name, unit, latest, date, low, high, status, trend}], medications: [{name, dose, startDate}], lifestyle: [string], questions: [string] }
 // Returns { summary: string }.
 
 const MAX_TEXT = 1200;
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   }
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-  const { markers, medications, questions } = body;
+  const { markers, medications, lifestyle, questions } = body;
 
   if (!Array.isArray(markers) || markers.length < 1 || markers.length > 12) {
     return res.status(400).json({ error: "Need 1 to 12 markers" });
@@ -34,6 +34,11 @@ export default async function handler(req, res) {
     .filter((d) => d && typeof d.name === "string" && typeof d.dose === "string" && typeof d.startDate === "string")
     .slice(0, 10)
     .map((d) => [d.name.slice(0, 60), d.dose.slice(0, 60), d.startDate ? `started ${d.startDate.slice(0, 10)}` : ""].filter(Boolean).join(", "));
+  // Current habits as short lines, e.g. "Exercise: 150 min a week".
+  const safeLifestyle = (Array.isArray(lifestyle) ? lifestyle : [])
+    .filter((l) => typeof l === "string")
+    .slice(0, 5)
+    .map((l) => l.slice(0, 320));
   const safeQuestions = (Array.isArray(questions) ? questions : [])
     .filter((q) => typeof q === "string")
     .slice(0, 20)
@@ -45,7 +50,7 @@ export default async function handler(req, res) {
   const prompt = [
     "You write a short visit summary for a patient to bring to an appointment.",
     "Rules:",
-    "- Use only the numbers, dates, medications and questions given below. Do not invent figures or events.",
+    "- Use only the numbers, dates, medications, current habits and questions given below. Do not invent figures or events.",
     "- Do not diagnose, name a condition, recommend or change a medicine or dose, or say a medicine caused a result.",
     "- Write in plain language. Use exactly three labelled lines, each one or two sentences, with no bullets:",
     "  What changed: ...",
@@ -57,6 +62,8 @@ export default async function handler(req, res) {
     ...markerLines,
     "Medications:",
     ...(safeMeds.length ? safeMeds.map((x) => `- ${x}`) : ["- None listed"]),
+    "Current habits (as reported by the patient):",
+    ...(safeLifestyle.length ? safeLifestyle.map((l) => `- ${l}`) : ["- None listed"]),
     "Questions the app prepared:",
     ...(safeQuestions.length ? safeQuestions.map((q) => `- ${q}`) : ["- None"]),
   ].join("\n");

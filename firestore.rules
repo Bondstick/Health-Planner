@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Each user can read and write only their own profile, results and medications.
+// Each user can read and write only their own profile, results, medications and habits.
 // Everything else is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -39,6 +39,23 @@ service cloud.firestore {
           && request.resource.data.stopDate is string && request.resource.data.stopDate.size() <= 10
           && request.resource.data.reason is string && request.resource.data.reason.size() <= 100
           && request.resource.data.notes is string && request.resource.data.notes.size() <= 500;
+      }
+
+      // One snapshot of current habits per day; the document id is the date (YYYY-MM-DD).
+      match /lifestyle/{date} {
+        function optNum(v, max) {
+          return v == null || ((v is int || v is float) && v >= 0 && v <= max);
+        }
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['exerciseMinutes', 'sleepHours', 'smoking', 'alcoholPerWeek',
+               'diet', 'savedAt'])
+          && optNum(request.resource.data.get('exerciseMinutes', null), 3000)
+          && optNum(request.resource.data.get('sleepHours', null), 24)
+          && optNum(request.resource.data.get('alcoholPerWeek', null), 200)
+          && request.resource.data.get('smoking', '') in ['', 'never', 'former', 'current']
+          && request.resource.data.get('diet', '') is string && request.resource.data.get('diet', '').size() <= 300;
       }
     }
   }

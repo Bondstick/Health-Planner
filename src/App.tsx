@@ -5,7 +5,9 @@ import { isOnlySample, mergeResults } from "./lib/storage";
 import {
   deleteAllCloudData,
   deleteCloudMedication,
+  loadCloudHabits,
   loadCloudMedications,
+  saveCloudHabits,
   saveCloudMedication,
   saveCloudProfile,
   syncCloudResults,
@@ -26,12 +28,14 @@ import {
   doctorQuestions,
 } from "./lib/analysis";
 import { answer, DISCLAIMER } from "./lib/chat";
-import { correlation, parseLifestyle, trajectory } from "./lib/trends";
-import lifestyleCsv from "./data/lifestyle_sample.csv?raw";
+import { trajectory } from "./lib/trends";
+import { chartPosition, habitChanges, habitLines, latestSnapshot, todayIso, type HabitChange, type HabitSnapshot } from "./lib/lifestyle";
+import { LifestyleCard, type HabitsState } from "./Lifestyle";
 import type { Medication } from "./lib/medications";
 import { MedicationsCard, type MedicationsState } from "./Medications";
 
-const LIFESTYLE = parseLifestyle(lifestyleCsv);
+// Key metrics whose trend charts show habit-change markers.
+const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
 import { PdfImport } from "./PdfImport";
 import { ImportReview } from "./ImportReview";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
@@ -81,6 +85,45 @@ export default function App({
     };
   }, [user.uid, medsAttempt]);
 
+  // Habit snapshots load the same way as medications.
+  const [habitSnaps, setHabitSnaps] = useState<HabitSnapshot[]>([]);
+  const [habitsStatus, setHabitsStatus] = useState<HabitsState["status"]>("loading");
+  const [habitsAttempt, setHabitsAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setHabitsStatus("loading");
+    loadCloudHabits(user.uid)
+      .then((list) => {
+        if (cancelled) return;
+        setHabitSnaps(list);
+        setHabitsStatus("ready");
+      })
+      .catch((err) => {
+        console.error("Loading habits failed", err);
+        if (!cancelled) setHabitsStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user.uid, habitsAttempt]);
+
+  const habits: HabitsState = {
+    snapshots: habitSnaps,
+    status: habitsStatus,
+    onSave: async (h) => {
+      const date = todayIso();
+      try {
+        await saveCloudHabits(user.uid, date, h);
+        setHabitSnaps((list) => [...list.filter((x) => x.date !== date), { ...h, date }]);
+        return true;
+      } catch (err) {
+        console.error("Saving habits failed", err);
+        return false;
+      }
+    },
+    onRetry: () => setHabitsAttempt((n) => n + 1),
+  };
+
   const medications: MedicationsState = {
     meds,
     status: medsStatus,
@@ -106,13 +149,6 @@ export default function App({
     },
     onRetry: () => setMedsAttempt((n) => n + 1),
   };
-
-  // Opens the Add page and scrolls to the medications card.
-  function manageMeds() {
-    go("add");
-    setOpenMarker(null);
-    setTimeout(() => document.getElementById("medications")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
-  }
 
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
@@ -155,15 +191,17 @@ export default function App({
             <MarkerDetail
               name={openMarker}
               results={results}
+              habitSnapshots={habitSnaps}
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} onManageMeds={manageMeds} />
+            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} habits={habits} />
           ))}
         {tab === "add" && (
           <AddResults
             existing={results}
             medications={medications}
+            habits={habits}
             onSave={(rows) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
@@ -179,7 +217,7 @@ export default function App({
             }}
           />
         )}
-        {tab === "visit" && <VisitPrep results={results} medications={medications} onManageMeds={manageMeds} />}
+        {tab === "visit" && <VisitPrep results={results} medications={medications} habits={habits} />}
         {tab === "ask" && <Ask results={results} />}
         {tab === "settings" && (
           <Settings
@@ -244,7 +282,7 @@ function Home({
   medications,
   onOpen,
   onGoAdd,
-  onManageMeds,
+  habits,
 }: {
   results: Result[];
   name: string;
@@ -252,7 +290,7 @@ function Home({
   medications: MedicationsState;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
-  onManageMeds: () => void;
+  habits: HabitsState;
 }) {
   const [query, setQuery] = useState("");
 
@@ -265,7 +303,8 @@ function Home({
           <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
           <button className="btn" onClick={onGoAdd}>Import a PDF</button>
         </div>
-        <MedicationsCard state={medications} readOnly onManage={onManageMeds} />
+        <MedicationsCard state={medications} readOnly />
+        <LifestyleCard state={habits} readOnly />
       </section>
     );
   }
@@ -330,7 +369,8 @@ function Home({
 
       <FiveYearStory results={results} />
 
-      <MedicationsCard state={medications} readOnly onManage={onManageMeds} />
+      <MedicationsCard state={medications} readOnly />
+      <LifestyleCard state={habits} readOnly />
 
       <h2 className="section-title">Timeline</h2>
       <TimelineList results={results} />
@@ -444,7 +484,17 @@ function Actionable({ m, points, facts }: { m: Marker; points: Result[]; facts: 
   );
 }
 
-function MarkerDetail({ name, results, onBack }: { name: string; results: Result[]; onBack: () => void }) {
+function MarkerDetail({
+  name,
+  results,
+  habitSnapshots,
+  onBack,
+}: {
+  name: string;
+  results: Result[];
+  habitSnapshots: HabitSnapshot[];
+  onBack: () => void;
+}) {
   const [view, setView] = useState<"graph" | "table" | "explain">("graph");
   const m = markerFor(name, results);
   const history = historyFor(results, name);
@@ -454,6 +504,11 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
   const byYear = new Map<string, Result>();
   history.forEach((h) => byYear.set(h.reportDate.slice(0, 4), h));
   const chartHistory = [...byYear.keys()].sort().slice(-5).map((y) => byYear.get(y)!);
+  // Habit changes inside the charted years, shown on key metrics only.
+  const chartDates = chartHistory.map((h) => h.reportDate);
+  const changes = m && HABIT_MARKER_METRICS.has(m.name)
+    ? habitChanges(habitSnapshots).filter((c) => chartPosition(chartDates, c.date) !== null)
+    : [];
 
   if (!m || !last) {
     return (
@@ -494,7 +549,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
       {view === "graph" && (
         <div className="chart-wrap">
           <p className="chart-sub">{chartHistory.length}-year multi-point chart</p>
-          <Chart history={chartHistory} low={low} high={high} optLow={m.optimalLow ?? null} optHigh={m.optimalHigh ?? null} unit={last.unit} />
+          <Chart history={chartHistory} changes={changes} low={low} high={high} optLow={m.optimalLow ?? null} optHigh={m.optimalHigh ?? null} unit={last.unit} />
         </div>
       )}
       {view === "graph" && (
@@ -507,15 +562,20 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
 
       {view === "graph" && (() => {
         const traj = trajectory(history, m);
-        const zone = correlation(history, m, LIFESTYLE, "zone2", "low-intensity cardio minutes per week");
-        const fib = correlation(history, m, LIFESTYLE, "fiber", "fiber grams per day");
+        const changeFacts = changes.map((c) => `Habit change: ${c.label}`);
         return (
           <div className="trend-card">
             <h2>AI Trend Intelligence</h2>
             <ul>
               <li><strong>Trajectory:</strong> {traj ?? "Not enough readings in the last three years."}</li>
-              <li><strong>Correlations:</strong> {zone ?? "Not enough matching data."} {fib ?? ""}</li>
-              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory} facts={[traj, zone, fib].filter((f): f is string => Boolean(f))} /></li>
+              {changes.length > 0 && (
+                <li>
+                  <strong>Habit changes:</strong>
+                  <ol className="habit-changes">{changes.map((c) => <li key={c.date}>{c.label}</li>)}</ol>
+                  <span className="muted small">These show timing, not cause.</span>
+                </li>
+              )}
+              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory} facts={[traj, ...changeFacts].filter((f): f is string => Boolean(f))} /></li>
             </ul>
           </div>
         );
@@ -565,6 +625,7 @@ function MarkerDetail({ name, results, onBack }: { name: string; results: Result
 
 function Chart({
   history,
+  changes,
   low,
   high,
   optLow,
@@ -572,6 +633,7 @@ function Chart({
   unit,
 }: {
   history: Result[];
+  changes: HabitChange[];
   low: number | null;
   high: number | null;
   optLow: number | null;
@@ -614,6 +676,19 @@ function Chart({
       {(low !== null || high !== null) && (
         <text x={PX + 6} y={(low !== null ? y(low) : TOP + plotH) - 6} className="zone-label">Normal range {rangeLabel(low, high)}</text>
       )}
+      {changes.map((c, n) => {
+        const pos = chartPosition(history.map((h) => h.reportDate), c.date);
+        if (pos === null) return null;
+        const cx = PX + (pos * plotW) / Math.max(1, history.length - 1);
+        return (
+          <g key={"c" + c.date} className="habit-mark">
+            <title>{c.label}</title>
+            <line x1={cx} x2={cx} y1={TOP} y2={TOP + plotH} />
+            <circle cx={cx} cy={TOP + 8} r={8} />
+            <text x={cx} y={TOP + 11.5} textAnchor="middle">{n + 1}</text>
+          </g>
+        );
+      })}
       <polyline points={points} className="line" fill="none" />
       {history.map((h, i) => {
         const s = resultStatus(h);
@@ -742,10 +817,12 @@ function ReportImport({ existing, onSave }: { existing: Result[]; onSave: (rows:
 function AddResults({
   existing,
   medications,
+  habits,
   onSave,
 }: {
   existing: Result[];
   medications: MedicationsState;
+  habits: HabitsState;
   onSave: (rows: Result[]) => void;
 }) {
   const [reportDate, setReportDate] = useState("");
@@ -822,6 +899,7 @@ function AddResults({
         )}
       </div>
       <MedicationsCard state={medications} />
+      <LifestyleCard state={habits} />
     </section>
   );
 }
@@ -894,12 +972,24 @@ function FiveYearStory({ results }: { results: Result[] }) {
   );
 }
 
-function VisitSummary({ results, meds, questions }: { results: Result[]; meds: Medication[]; questions: string[] }) {
+function VisitSummary({
+  results,
+  meds,
+  habitSnapshots,
+  questions,
+}: {
+  results: Result[];
+  meds: Medication[];
+  habitSnapshots: HabitSnapshot[];
+  questions: string[];
+}) {
+  const current = latestSnapshot(habitSnapshots);
+  const lifestyle = current ? habitLines(current) : [];
   const cacheKey = (() => {
     const dates = results.map((r) => r.reportDate).sort();
     // A change to the medication list makes a fresh summary.
     const medKey = meds.map((d) => `${d.name}|${d.dose}|${d.frequency}`).sort().join(";");
-    return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}:${medKey}`;
+    return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}:${medKey}:${lifestyle.join(";")}`;
   })();
   const [text, setText] = useState<string | null>(() => {
     try {
@@ -923,6 +1013,7 @@ function VisitSummary({ results, meds, questions }: { results: Result[]; meds: M
           markers,
           medications: meds
             .map((d) => ({ name: d.name, dose: [d.dose, d.frequency].filter(Boolean).join(", "), startDate: "" })),
+          lifestyle,
           questions: questions.slice(0, 20),
         }),
       });
@@ -963,11 +1054,11 @@ function VisitSummary({ results, meds, questions }: { results: Result[]; meds: M
 function VisitPrep({
   results,
   medications,
-  onManageMeds,
+  habits,
 }: {
   results: Result[];
   medications: MedicationsState;
-  onManageMeds: () => void;
+  habits: HabitsState;
 }) {
   const items = visitPrepItems(results);
   const text = items
@@ -980,8 +1071,14 @@ function VisitPrep({
   return (
     <section>
       <h1>Visit prep</h1>
-      <MedicationsCard state={medications} readOnly onManage={onManageMeds} />
-      <VisitSummary key={medications.status} results={results} meds={medications.meds} questions={items.flatMap((i) => i.questions)} />
+      <MedicationsCard state={medications} readOnly />
+      <LifestyleCard state={habits} readOnly />
+      <VisitSummary
+        key={medications.status + habits.status}
+        results={results}
+        meds={medications.meds}
+        habitSnapshots={habits.snapshots}
+        questions={items.flatMap((i) => i.questions)} />
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (
         <div className="card" key={i.marker.name}>
@@ -1080,8 +1177,8 @@ function Settings({
         <h2>About</h2>
         <ul>
           <li><strong>What it does:</strong> brings lab results from several clinics into one view, shows trends for each marker, flags markers near or beyond a limit, and prepares questions for a visit.</li>
-          <li><strong>Your data:</strong> your profile, your medications and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
-          <li><strong>AI note:</strong> trend notes are written by Google Gemini from the numbers shown in the app. Lifestyle links still use made-up sample data and show patterns, not causes.</li>
+          <li><strong>Your data:</strong> your profile, medications, habits and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
+          <li><strong>AI note:</strong> trend notes are written by Google Gemini from the numbers shown in the app. Habit-change markers on the charts show timing, not cause.</li>
           <li><strong>Not medical advice:</strong> optimal ranges are general guides. Check results with your doctor or lab report.</li>
         </ul>
       </div>
@@ -1139,7 +1236,7 @@ function DataCard({ user, resultCount, onDeleteResults }: { user: User; resultCo
         <button className="link danger-link" onClick={() => setDeleting(true)}>Delete my account</button>
       ) : (
         <div>
-          <p>This permanently deletes your account, profile, medications and every saved result. It can't be undone.</p>
+          <p>This permanently deletes your account, profile, medications, habits and every saved result. It can't be undone.</p>
           <label>Enter your password to confirm
             <input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
           </label>

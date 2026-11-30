@@ -194,3 +194,13 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .auth-links { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 16px; }
 .link { background: none; border: 0; padding: 10px 0; min-height: 44px; font: inherit; color: #1d5fb8; cursor: pointer; text-align: left; }
 .danger-link { color: #8a2d26; display: block; }
+
+.habit-list { margin: 0; padding-left: 18px; }
+.habit-list li { margin-bottom: 4px; }
+.habits-form .small:first-child { margin: 0 0 10px; }
+.habits-form select { margin-top: 4px; }
+.habit-mark line { stroke: #7a5cc2; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.habit-mark circle { fill: #7a5cc2; }
+.habit-mark text { fill: #fff; font-size: 11px; font-weight: 700; }
+.habit-changes { margin: 4px 0 2px; padding-left: 20px; }
+.habit-changes li { margin-bottom: 4px; }

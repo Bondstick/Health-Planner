@@ -16,16 +16,8 @@ export type MedicationsState = {
   onRetry: () => void;
 };
 
-// The user's medication list. Read-only shows the list with a link to the page where it's edited.
-export function MedicationsCard({
-  state,
-  readOnly = false,
-  onManage,
-}: {
-  state: MedicationsState;
-  readOnly?: boolean;
-  onManage?: () => void;
-}) {
+// The user's medication list. Read-only shows the list; editing happens on the My Data page.
+export function MedicationsCard({ state, readOnly = false }: { state: MedicationsState; readOnly?: boolean }) {
   const { meds, status, onSave, onRemove, onRetry } = state;
   // "new" while adding, a medication id while editing, null otherwise.
   const [editing, setEditing] = useState<string | null>(null);
@@ -72,13 +64,7 @@ export function MedicationsCard({
         <>
           {sorted.length === 0 && editing !== "new" && <p className="muted">No medications added yet.</p>}
           {sorted.map(row)}
-          {readOnly ? (
-            onManage && (
-              <button className="link no-print" onClick={onManage}>
-                {sorted.length ? "Change medications" : "Add medications"}
-              </button>
-            )
-          ) : editing === "new" ? (
+          {readOnly ? null : editing === "new" ? (
             <MedicationForm initial={EMPTY_MEDICATION} onSave={onSave} onDone={() => setEditing(null)} />
           ) : (
             <button className="btn secondary no-print add-med" onClick={() => setEditing("new")} disabled={editing !== null}>
