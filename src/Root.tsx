@@ -20,7 +20,7 @@ function oldLocalResults(): Result[] {
 export default function Root() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [data, setData] = useState<Loaded | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export default function Root() {
     return onAuthStateChanged(fbAuth(), (u) => {
       setUser(u);
       setData(null);
-      setLoadError(false);
+      setLoadError(null);
     });
   }, []);
 
@@ -47,8 +47,9 @@ export default function Root() {
         const local = oldLocalResults();
         if (local.length === 0) clearLocalData();
         if (!cancelled) setData({ profile, results, local });
-      } catch {
-        if (!cancelled) setLoadError(true);
+      } catch (err) {
+        console.error("Loading account data failed", err);
+        if (!cancelled) setLoadError((err as { code?: string })?.code || "unknown");
       }
     })();
     return () => {
@@ -70,9 +71,10 @@ export default function Root() {
   if (loadError) {
     return (
       <Message title="Couldn't load your results">
-        Check your connection and try again.
+        {loadErrorText(loadError)}
+        <p className="muted"><small>Error code: {loadError}</small></p>
         <div className="row">
-          <button className="btn" onClick={() => { setLoadError(false); setAttempt((n) => n + 1); }}>Try again</button>
+          <button className="btn" onClick={() => { setLoadError(null); setAttempt((n) => n + 1); }}>Try again</button>
           <button className="btn secondary" onClick={() => signOut(fbAuth())}>Log out</button>
         </div>
       </Message>
@@ -120,6 +122,21 @@ export default function Root() {
       }}
     />
   );
+}
+
+// What to tell the person (or the site owner) for the Firestore errors that matter here.
+function loadErrorText(code: string): string {
+  switch (code) {
+    case "permission-denied":
+      return "The database refused access. The site owner needs to publish the Firestore security rules.";
+    case "not-found":
+    case "failed-precondition":
+      return "The database isn't set up yet. The site owner needs to create the Firestore database.";
+    case "unavailable":
+      return "Can't reach the database. Check your connection and try again.";
+    default:
+      return "Something went wrong. Check your connection and try again.";
+  }
 }
 
 function Message({ title, children }: { title: string; children?: React.ReactNode }) {
