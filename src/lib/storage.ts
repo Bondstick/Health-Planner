@@ -30,19 +30,11 @@ export function loadResults(): Result[] {
   }
 }
 
-export function saveResults(results: Result[]): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(results));
-  } catch {
-    // Storage full or blocked: the app keeps working in memory.
-  }
-}
-
 export function loadSample(): Result[] {
   return parseSampleCsv(sampleCsv);
 }
 
-// True if the app has ever saved results on this device (even an empty list).
+// True if this browser still holds results saved before accounts existed (even an empty list).
 export function hasSavedResults(): boolean {
   try {
     return localStorage.getItem(KEY) !== null;
@@ -52,44 +44,21 @@ export function hasSavedResults(): boolean {
 }
 
 const NAME_KEY = "health-planner-name-v1";
-
-export function loadName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export function saveName(name: string): void {
-  try {
-    localStorage.setItem(NAME_KEY, name.trim());
-  } catch {
-    // Storage blocked: the name stays in memory for this visit.
-  }
-}
-
-// Profile shown on Home. Entered by the user; stored only on this device.
-export type Profile = { name: string; age: string; gender: string };
-
 const PROFILE_KEY = "health-planner-profile-v1";
 
-export function loadProfile(): Profile {
+// Removes everything this app kept in the browser before accounts existed,
+// plus cached AI notes. Called after login (once the user chose whether to move
+// old results) and on logout, so health data doesn't stay on a shared device.
+export function clearLocalData(): void {
   try {
-    const raw = localStorage.getItem(PROFILE_KEY);
-    if (raw) return JSON.parse(raw) as Profile;
-    // Migrate the name saved by the earlier version, if any.
-    return { name: loadName(), age: "", gender: "" };
+    const drop: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k === KEY || k === NAME_KEY || k === PROFILE_KEY || k.startsWith("actionable:"))) drop.push(k);
+    }
+    drop.forEach((k) => localStorage.removeItem(k));
   } catch {
-    return { name: "", age: "", gender: "" };
-  }
-}
-
-export function saveProfile(p: Profile): void {
-  try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
-  } catch {
-    // Storage blocked: the profile stays in memory for this visit.
+    // Storage blocked: nothing to clear.
   }
 }
 

@@ -1,4 +1,4 @@
-// Core data shapes. Everything lives in the browser's local storage.
+// Core data shapes. Results are saved in the user's Firebase account.
 
 export type Marker = {
   name: string;

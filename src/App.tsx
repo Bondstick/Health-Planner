@@ -1,6 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, type User } from "firebase/auth";
 import { MARKERS, allMarkers, findMarker, markerFor, rangeLabel } from "./lib/markers";
-import { hasSavedResults, isOnlySample, loadProfile, loadResults, loadSample, mergeResults, saveProfile, saveResults, type Profile } from "./lib/storage";
+import { isOnlySample, loadSample, mergeResults } from "./lib/storage";
+import { deleteAllCloudData, saveCloudProfile, syncCloudResults } from "./lib/cloud";
+import { profileLabel, type Profile } from "./lib/profile";
+import { ProfileFields, authErrorText, cleanProfile } from "./Account";
 import type { Marker, Result } from "./lib/types";
 import {
   explain,
@@ -25,19 +29,23 @@ const LIFESTYLE = parseLifestyle(lifestyleCsv);
 
 type Tab = "home" | "add" | "visit" | "ask" | "demo";
 
-export default function App() {
-  // First visit on this device: load the sample data so the demo is ready at once.
-  const [autoLoaded] = useState(() => !hasSavedResults());
-  const [results, setResults] = useState<Result[]>(() =>
-    hasSavedResults() ? loadResults() : loadSample(),
-  );
+export default function App({
+  user,
+  initialProfile,
+  initialResults,
+  onSignOut,
+}: {
+  user: User;
+  initialProfile: Profile;
+  initialResults: Result[];
+  onSignOut: () => Promise<void>;
+}) {
+  const [results, setResults] = useState<Result[]>(initialResults);
   const [tab, setTab] = useState<Tab>("home");
   const [openMarker, setOpenMarker] = useState<string | null>(null);
-  const [profile, setProfile] = useState<Profile>(() => loadProfile());
+  const [profile, setProfile] = useState<Profile>(initialProfile);
   const name = profile.name;
-  const [notice, setNotice] = useState<string | null>(() =>
-    autoLoaded ? "Sample data loaded automatically. You can clear it under Settings." : null,
-  );
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
@@ -45,19 +53,28 @@ export default function App() {
     setTab(next);
   }
 
+  // Save every change to the user's account. Writes run one after another; if one
+  // fails, the next change retries everything not yet saved.
+  const saved = useRef<Result[]>(initialResults);
+  const queue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
-    saveResults(results);
-  }, [results]);
+    if (results === saved.current) return;
+    const next = results;
+    queue.current = queue.current.then(async () => {
+      try {
+        await syncCloudResults(user.uid, saved.current, next);
+        saved.current = next;
+      } catch {
+        setNotice("Couldn't save to your account. Check your connection; your next change will try again.");
+      }
+    });
+  }, [results, user.uid]);
 
   return (
     <div className="app">
       <header className="top">
         <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }}>Health Planner</button>
-        {(profile.name || profile.age || profile.gender) && (
-          <span className="profile-pill">
-            {[profile.name, profile.age && `${profile.age}`, profile.gender].filter(Boolean).join(", ")}
-          </span>
-        )}
+        {profileLabel(profile) && <span className="profile-pill">{profileLabel(profile)}</span>}
       </header>
 
       <main className="content">
@@ -99,11 +116,21 @@ export default function App() {
         {tab === "demo" && (
           <Demo
             profile={profile}
-            onSaveProfile={(p) => {
-              const clean = { name: p.name.trim(), age: p.age.trim(), gender: p.gender };
-              saveProfile(clean);
-              setProfile(clean);
-              setNotice(clean.name ? `Saved: ${clean.name}${clean.age ? `, ${clean.age}` : ""}${clean.gender ? `, ${clean.gender}` : ""}.` : "Profile cleared.");
+            user={user}
+            onSignOut={onSignOut}
+            onSaveProfile={async (p) => {
+              const clean = cleanProfile(p);
+              if (!clean.name || !clean.dob) {
+                setNotice("Please enter your name and date of birth.");
+                return;
+              }
+              try {
+                await saveCloudProfile(user.uid, clean);
+                setProfile(clean);
+                setNotice(`Saved: ${profileLabel(clean)}.`);
+              } catch {
+                setNotice("Couldn't save your profile. Check your connection and try again.");
+              }
             }}
             onLoad={() => {
               try {
@@ -965,12 +992,16 @@ function Ask({ results }: { results: Result[] }) {
 
 function Demo({
   profile,
+  user,
+  onSignOut,
   onSaveProfile,
   onLoad,
   onClear,
 }: {
   profile: Profile;
-  onSaveProfile: (p: Profile) => void;
+  user: User;
+  onSignOut: () => Promise<void>;
+  onSaveProfile: (p: Profile) => Promise<void>;
   onLoad: () => void;
   onClear: () => void;
 }) {
@@ -984,27 +1015,15 @@ function Demo({
         <ul>
           <li><strong>What it does:</strong> brings lab results from several clinics into one view, shows trends for each marker, flags markers near or beyond a limit, and prepares questions for a visit.</li>
           <li><strong>AI note:</strong> the trend note is written by Google Gemini from the numbers shown in the app. Lifestyle links are based on fictional sample data and show patterns, not causes.</li>
-          <li><strong>Fictional data:</strong> all lab results, medications and lifestyle values in this demo are made up.</li>
+          <li><strong>Your data:</strong> your profile and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
+          <li><strong>Sample data:</strong> the sample results, medications and lifestyle values are made up.</li>
           <li><strong>Not medical advice:</strong> optimal ranges are placeholders. Check results with your doctor or lab report.</li>
           <li><strong>Next:</strong> import real reports from a file, add medications in the app, and sync records from a patient portal.</li>
         </ul>
       </div>
       <div className="card">
-        <label>Name
-          <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Robert" />
-        </label>
-        <label>Age
-          <input inputMode="numeric" value={draft.age} onChange={(e) => setDraft({ ...draft, age: e.target.value.replace(/\D/g, "").slice(0, 3) })} placeholder="e.g. 52" />
-        </label>
-        <label>Gender
-          <select value={draft.gender} onChange={(e) => setDraft({ ...draft, gender: e.target.value })}>
-            <option value="">Not set</option>
-            <option>Female</option>
-            <option>Male</option>
-            <option>Non-binary</option>
-            <option>Prefer not to say</option>
-          </select>
-        </label>
+        <h2>Profile</h2>
+        <ProfileFields value={draft} onChange={setDraft} />
         <button className="btn secondary" onClick={() => onSaveProfile(draft)}>Save profile</button>
       </div>
       <div className="card">
@@ -1022,6 +1041,51 @@ function Demo({
           </div>
         )}
       </div>
+      <AccountCard user={user} onSignOut={onSignOut} />
     </section>
+  );
+}
+
+function AccountCard({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function deleteAccount() {
+    setBusy(true);
+    setError(null);
+    try {
+      // Confirm it's really them before anything is removed.
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email ?? "", password));
+      await deleteAllCloudData(user.uid);
+      await deleteUser(user);
+    } catch (err) {
+      setError(authErrorText(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Account</h2>
+      <p className="muted">Logged in as {user.email}</p>
+      <button className="btn secondary" onClick={() => onSignOut()}>Log out</button>
+      {!deleting ? (
+        <button className="link danger-link" onClick={() => setDeleting(true)}>Delete my account</button>
+      ) : (
+        <div>
+          <p>This permanently deletes your account, profile and every saved result. It can't be undone.</p>
+          <label>Enter your password to confirm
+            <input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="row">
+            <button className="btn danger" disabled={busy || !password} onClick={deleteAccount}>{busy ? "Deleting…" : "Delete everything"}</button>
+            <button className="btn secondary" disabled={busy} onClick={() => { setDeleting(false); setPassword(""); setError(null); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
