@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { MARKERS, allMarkers, findMarker, markerFor, rangeLabel } from "./lib/markers";
-import { hasSavedResults, isOnlySample, loadProfile, loadResults, loadSample, mergeResults, saveProfile, saveResults, type Profile } from "./lib/storage";
+import { isOnlySample, loadProfile, loadResults, loadSample, mergeResults, saveProfile, saveResults, type Profile } from "./lib/storage";
 import type { Marker, Result } from "./lib/types";
 import {
   explain,
@@ -26,18 +26,27 @@ const LIFESTYLE = parseLifestyle(lifestyleCsv);
 type Tab = "home" | "add" | "visit" | "ask" | "demo";
 
 export default function App() {
-  // First visit on this device: load the sample data so the demo is ready at once.
-  const [autoLoaded] = useState(() => !hasSavedResults());
-  const [results, setResults] = useState<Result[]>(() =>
-    hasSavedResults() ? loadResults() : loadSample(),
-  );
+  // A first visit starts empty. Sample data loads only when someone asks for it.
+  const [results, setResults] = useState<Result[]>(() => loadResults());
   const [tab, setTab] = useState<Tab>("home");
   const [openMarker, setOpenMarker] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(() => loadProfile());
   const name = profile.name;
-  const [notice, setNotice] = useState<string | null>(() =>
-    autoLoaded ? "Sample data loaded automatically. You can clear it under Settings." : null,
-  );
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function loadSampleData() {
+    try {
+      const sample = loadSample();
+      if (sample.length === 0) throw new Error("the sample file is empty");
+      setResults(sample);
+      const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
+      setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
+      setOpenMarker(null);
+      setTab("home");
+    } catch (err) {
+      setNotice(`Could not load the sample data: ${(err as Error).message}`);
+    }
+  }
 
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
@@ -74,7 +83,7 @@ export default function App() {
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => setTab("add")} onGoDemo={() => setTab("demo")} />
+            <Home results={results} name={name} profile={profile} onOpen={setOpenMarker} onGoAdd={() => go("add")} onLoadSample={loadSampleData} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -105,19 +114,7 @@ export default function App() {
               setProfile(clean);
               setNotice(clean.name ? `Saved: ${clean.name}${clean.age ? `, ${clean.age}` : ""}${clean.gender ? `, ${clean.gender}` : ""}.` : "Profile cleared.");
             }}
-            onLoad={() => {
-              try {
-                const sample = loadSample();
-                if (sample.length === 0) throw new Error("the sample file is empty");
-                setResults(sample);
-                const reports = new Set(sample.map((r) => r.reportDate + r.clinicName)).size;
-                setNotice(`Sample data loaded: ${reports} reports, ${sample.length} results.`);
-                setOpenMarker(null);
-                setTab("home");
-              } catch (err) {
-                setNotice(`Could not load the sample data: ${(err as Error).message}`);
-              }
-            }}
+            onLoad={loadSampleData}
             onClear={() => {
               setResults([]);
               setNotice("All data cleared.");
@@ -175,14 +172,14 @@ function Home({
   profile,
   onOpen,
   onGoAdd,
-  onGoDemo,
+  onLoadSample,
 }: {
   results: Result[];
   name: string;
   profile: Profile;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
-  onGoDemo: () => void;
+  onLoadSample: () => void;
 }) {
   const [query, setQuery] = useState("");
 
@@ -192,11 +189,12 @@ function Home({
         <p className="greeting">{greeting()}{name ? `, ${name}` : ""}</p>
         <h1>Your health numbers</h1>
         <div className="card">
-          <p>No results yet.</p>
+          <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
           <div className="row">
-            <button className="btn" onClick={onGoDemo}>Load sample data</button>
-            <button className="btn secondary" onClick={onGoAdd}>Add results</button>
+            <button className="btn" onClick={onGoAdd}>Import a PDF</button>
+            <button className="btn secondary" onClick={onLoadSample}>Load sample data</button>
           </div>
+          <p className="muted small">Sample data is made up, for trying the app.</p>
         </div>
       </section>
     );
