@@ -38,6 +38,9 @@ import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 
 type Tab = "home" | "add" | "visit" | "ask" | "settings";
 
+// Name of the page where results are imported and medications are edited.
+const ADD_PAGE = "My Data";
+
 export default function App({
   user,
   initialProfile,
@@ -104,6 +107,13 @@ export default function App({
     onRetry: () => setMedsAttempt((n) => n + 1),
   };
 
+  // Opens the Add page and scrolls to the medications card.
+  function manageMeds() {
+    go("add");
+    setOpenMarker(null);
+    setTimeout(() => document.getElementById("medications")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  }
+
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
     setNotice(null);
@@ -148,11 +158,12 @@ export default function App({
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} />
+            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} onManageMeds={manageMeds} />
           ))}
         {tab === "add" && (
           <AddResults
             existing={results}
+            medications={medications}
             onSave={(rows) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
@@ -168,7 +179,7 @@ export default function App({
             }}
           />
         )}
-        {tab === "visit" && <VisitPrep results={results} medications={medications} />}
+        {tab === "visit" && <VisitPrep results={results} medications={medications} onManageMeds={manageMeds} />}
         {tab === "ask" && <Ask results={results} />}
         {tab === "settings" && (
           <Settings
@@ -200,7 +211,7 @@ export default function App({
 
       <nav className="bottom-nav" aria-label="Main">
         <NavButton label="Home" active={tab === "home"} onClick={() => { go("home"); setOpenMarker(null); }} />
-        <NavButton label="Add results" active={tab === "add"} onClick={() => go("add")} />
+        <NavButton label={ADD_PAGE} active={tab === "add"} onClick={() => go("add")} />
         <NavButton label="Visit prep" active={tab === "visit"} onClick={() => go("visit")} />
         <NavButton label="Ask" active={tab === "ask"} onClick={() => go("ask")} />
         <NavButton label="Settings" active={tab === "settings"} onClick={() => go("settings")} />
@@ -233,6 +244,7 @@ function Home({
   medications,
   onOpen,
   onGoAdd,
+  onManageMeds,
 }: {
   results: Result[];
   name: string;
@@ -240,6 +252,7 @@ function Home({
   medications: MedicationsState;
   onOpen: (name: string) => void;
   onGoAdd: () => void;
+  onManageMeds: () => void;
 }) {
   const [query, setQuery] = useState("");
 
@@ -252,7 +265,7 @@ function Home({
           <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
           <button className="btn" onClick={onGoAdd}>Import a PDF</button>
         </div>
-        <MedicationsCard state={medications} />
+        <MedicationsCard state={medications} readOnly onManage={onManageMeds} />
       </section>
     );
   }
@@ -317,7 +330,7 @@ function Home({
 
       <FiveYearStory results={results} />
 
-      <MedicationsCard state={medications} />
+      <MedicationsCard state={medications} readOnly onManage={onManageMeds} />
 
       <h2 className="section-title">Timeline</h2>
       <TimelineList results={results} />
@@ -726,7 +739,15 @@ function ReportImport({ existing, onSave }: { existing: Result[]; onSave: (rows:
   );
 }
 
-function AddResults({ existing, onSave }: { existing: Result[]; onSave: (rows: Result[]) => void }) {
+function AddResults({
+  existing,
+  medications,
+  onSave,
+}: {
+  existing: Result[];
+  medications: MedicationsState;
+  onSave: (rows: Result[]) => void;
+}) {
   const [reportDate, setReportDate] = useState("");
   const [clinicName, setClinicName] = useState("");
   const [rows, setRows] = useState<{ markerName: string; value: string }[]>([
@@ -761,7 +782,7 @@ function AddResults({ existing, onSave }: { existing: Result[]; onSave: (rows: R
 
   return (
     <section>
-      <h1>Add results</h1>
+      <h1>{ADD_PAGE}</h1>
       <PdfImport existing={existing} onSave={onSave} />
       <ReportImport existing={existing} onSave={onSave} />
       <div className="card">
@@ -800,6 +821,7 @@ function AddResults({ existing, onSave }: { existing: Result[]; onSave: (rows: R
           <p className="note">To save, add {missing.join(", ")}.</p>
         )}
       </div>
+      <MedicationsCard state={medications} />
     </section>
   );
 }
@@ -938,7 +960,15 @@ function VisitSummary({ results, meds, questions }: { results: Result[]; meds: M
   );
 }
 
-function VisitPrep({ results, medications }: { results: Result[]; medications: MedicationsState }) {
+function VisitPrep({
+  results,
+  medications,
+  onManageMeds,
+}: {
+  results: Result[];
+  medications: MedicationsState;
+  onManageMeds: () => void;
+}) {
   const items = visitPrepItems(results);
   const text = items
     .map((i) => `${i.marker.name}:\n${i.questions.map((q) => `- ${q}`).join("\n")}`)
@@ -950,7 +980,7 @@ function VisitPrep({ results, medications }: { results: Result[]; medications: M
   return (
     <section>
       <h1>Visit prep</h1>
-      <MedicationsCard state={medications} />
+      <MedicationsCard state={medications} readOnly onManage={onManageMeds} />
       <VisitSummary key={medications.status} results={results} meds={medications.meds} questions={items.flatMap((i) => i.questions)} />
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (

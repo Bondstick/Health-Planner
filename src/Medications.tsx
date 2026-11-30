@@ -16,8 +16,16 @@ export type MedicationsState = {
   onRetry: () => void;
 };
 
-// The user's medication list with add, edit and remove.
-export function MedicationsCard({ state }: { state: MedicationsState }) {
+// The user's medication list. Read-only shows the list with a link to the page where it's edited.
+export function MedicationsCard({
+  state,
+  readOnly = false,
+  onManage,
+}: {
+  state: MedicationsState;
+  readOnly?: boolean;
+  onManage?: () => void;
+}) {
   const { meds, status, onSave, onRemove, onRetry } = state;
   // "new" while adding, a medication id while editing, null otherwise.
   const [editing, setEditing] = useState<string | null>(null);
@@ -43,15 +51,15 @@ export function MedicationsCard({ state }: { state: MedicationsState }) {
           {medicationSummary(m) && <span className="muted">{medicationSummary(m)}</span>}
           {m.notes && <span className="muted small">{m.notes}</span>}
         </div>
-        <button className="link no-print" onClick={() => setEditing(m.id)} disabled={editing !== null} aria-label={`Edit ${m.name}`}>
+        {!readOnly && <button className="link no-print" onClick={() => setEditing(m.id)} disabled={editing !== null} aria-label={`Edit ${m.name}`}>
           Edit
-        </button>
+        </button>}
       </div>
     );
   }
 
   return (
-    <div className="card meds-card">
+    <div className="card meds-card" id={readOnly ? undefined : "medications"}>
       <h2>Medications</h2>
       {status === "loading" && <p className="muted">Loading your medications…</p>}
       {status === "error" && (
@@ -64,7 +72,13 @@ export function MedicationsCard({ state }: { state: MedicationsState }) {
         <>
           {sorted.length === 0 && editing !== "new" && <p className="muted">No medications added yet.</p>}
           {sorted.map(row)}
-          {editing === "new" ? (
+          {readOnly ? (
+            onManage && (
+              <button className="link no-print" onClick={onManage}>
+                {sorted.length ? "Change medications" : "Add medications"}
+              </button>
+            )
+          ) : editing === "new" ? (
             <MedicationForm initial={EMPTY_MEDICATION} onSave={onSave} onDone={() => setEditing(null)} />
           ) : (
             <button className="btn secondary no-print add-med" onClick={() => setEditing("new")} disabled={editing !== null}>
