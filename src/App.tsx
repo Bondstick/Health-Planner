@@ -29,7 +29,7 @@ import {
 } from "./lib/analysis";
 import { answer, DISCLAIMER } from "./lib/chat";
 import { trajectory } from "./lib/trends";
-import { chartPosition, habitChanges, habitLines, latestSnapshot, todayIso, type HabitChange, type HabitSnapshot } from "./lib/lifestyle";
+import { chartPosition, habitChanges, habitCorrelations, habitLines, latestSnapshot, todayIso, type HabitChange, type HabitSnapshot } from "./lib/lifestyle";
 import { LifestyleCard, type HabitsState } from "./Lifestyle";
 import type { Medication } from "./lib/medications";
 import { MedicationsCard, type MedicationsState } from "./Medications";
@@ -563,11 +563,29 @@ function MarkerDetail({
       {view === "graph" && (() => {
         const traj = trajectory(history, m);
         const changeFacts = changes.map((c) => `Habit change: ${c.label}`);
+        // Correlations use every result, not only the charted ones, and only key metrics.
+        const keyMetric = HABIT_MARKER_METRICS.has(m.name);
+        const links = keyMetric ? habitCorrelations(history, m.name, last.unit, habitSnapshots) : [];
         return (
           <div className="trend-card">
             <h2>AI Trend Intelligence</h2>
             <ul>
               <li><strong>Trajectory:</strong> {traj ?? "Not enough readings in the last three years."}</li>
+              {keyMetric && (
+                <li>
+                  <strong>Correlations:</strong>{" "}
+                  {links.length === 0 ? (
+                    <span className="muted">
+                      Not enough data yet. This needs a habit change in My Data with a lab result before and after it.
+                    </span>
+                  ) : (
+                    <>
+                      <ul className="habit-changes">{links.map((l) => <li key={l}>{l}</li>)}</ul>
+                      <span className="muted small">This shows things that happened around the same time, not that one caused the other. Not medical advice.</span>
+                    </>
+                  )}
+                </li>
+              )}
               {changes.length > 0 && (
                 <li>
                   <strong>Habit changes:</strong>
@@ -575,7 +593,7 @@ function MarkerDetail({
                   <span className="muted small">These show timing, not cause.</span>
                 </li>
               )}
-              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory} facts={[traj, ...changeFacts].filter((f): f is string => Boolean(f))} /></li>
+              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory} facts={[traj, ...changeFacts, ...links].filter((f): f is string => Boolean(f))} /></li>
             </ul>
           </div>
         );
