@@ -92,3 +92,26 @@ export function saveProfile(p: Profile): void {
     // Storage blocked: the profile stays in memory for this visit.
   }
 }
+
+// Same marker, same date, same value: the same result, whichever file it came from.
+export function resultKey(r: Pick<Result, "markerName" | "reportDate" | "value">): string {
+  return `${r.markerName.toLowerCase()}|${r.reportDate}|${r.value}`;
+}
+
+// Adds new results to the saved ones, skipping any already there (for example
+// when two PDFs overlap in dates, or the same file is imported twice).
+export function mergeResults(existing: Result[], incoming: Result[]): { results: Result[]; added: number; skipped: number } {
+  const seen = new Set(existing.map(resultKey));
+  const out = [...existing];
+  let skipped = 0;
+  for (const r of incoming) {
+    const k = resultKey(r);
+    if (seen.has(k)) {
+      skipped++;
+      continue;
+    }
+    seen.add(k);
+    out.push(r);
+  }
+  return { results: out, added: out.length - existing.length, skipped };
+}

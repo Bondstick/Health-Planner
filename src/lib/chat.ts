@@ -1,5 +1,5 @@
-import { MARKERS } from "./markers";
-import { explain, latest, optimalLabel, radarFlags, statusOf } from "./analysis";
+import { allMarkers, MARKERS } from "./markers";
+import { explain, latest, optimalLabel, radarFlags, resultStatus } from "./analysis";
 import type { Marker, Result } from "./types";
 
 // Rule-based chatbot. It answers only from the user's own stored results.
@@ -19,8 +19,13 @@ function mentions(q: string, term: string): boolean {
   return new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`).test(q);
 }
 
-function findMarkerInQuestion(q: string): Marker | undefined {
-  return MARKERS.find((m) =>
+// Built-in markers first, then the longest name, so "LDL/HDL Ratio" wins over "HDL".
+function findMarkerInQuestion(q: string, results: Result[]): Marker | undefined {
+  const builtIn = new Set(MARKERS.map((m) => m.name));
+  const candidates = allMarkers(results).sort(
+    (a, b) => Number(builtIn.has(b.name)) - Number(builtIn.has(a.name)) || b.name.length - a.name.length,
+  );
+  return candidates.find((m) =>
     [m.name.toLowerCase(), ...(ALIASES[m.name] ?? [])].some((term) => mentions(q, term)),
   );
 }
@@ -40,15 +45,17 @@ export function answer(question: string, results: Result[]): string {
   }
 
   // A named marker
-  const named = findMarkerInQuestion(q);
+  const named = findMarkerInQuestion(q, results);
   if (named) {
     const last = latest(results, named.name);
     if (!last) return `I don't have any ${named.name} results yet.`;
 
     // Optimal question: answer both badges, in the same words the screen uses.
     if (/optimal|ideal|good|healthy|normal|range/.test(q)) {
-      const s = statusOf(last.value, named.referenceLow, named.referenceHigh);
-      return `${named.name}: ${last.value} ${named.unit} (${last.reportDate})\nLab range: ${s}\nOptimal (placeholder): ${optimalLabel(last.value, named).replace(" optimal range", "").replace("Within", "Within").replace("Above", "Above")}`;
+      const s = resultStatus(last);
+      const opt = optimalLabel(last.value, named);
+      return `${named.name}: ${last.value} ${last.unit} (${last.reportDate})\nLab range: ${s}` +
+        (opt ? `\nOptimal (placeholder): ${opt.replace(" optimal range", "")}` : "");
     }
 
     // Meaning question
@@ -57,16 +64,16 @@ export function answer(question: string, results: Result[]): string {
     }
 
     // Default: latest value and status
-    const s = statusOf(last.value, named.referenceLow, named.referenceHigh);
-    return `Your latest ${named.name} is ${last.value} ${named.unit} on ${last.reportDate} (${s.toLowerCase()}).`;
+    const s = resultStatus(last);
+    return `Your latest ${named.name} is ${last.value} ${last.unit} on ${last.reportDate} (${s.toLowerCase()}).`;
   }
 
   // Latest of everything
   if (/latest|last|recent|current|all/.test(q)) {
-    return MARKERS.map((m) => {
+    return allMarkers(results).map((m) => {
       const last = latest(results, m.name);
       if (!last) return null;
-      return `${m.name}: ${last.value} ${m.unit} (${last.reportDate})`;
+      return `${m.name}: ${last.value} ${last.unit} (${last.reportDate})`;
     })
       .filter(Boolean)
       .join("\n");
@@ -78,7 +85,7 @@ export function answer(question: string, results: Result[]): string {
   }
 
   // Help
-  return `I can tell you your latest result for a marker (for example "latest LDL"), whether a result is optimal (for example "is my ALT optimal?"), what a marker means, what's on your watch list, or what to ask at your visit. Markers I know: ${MARKERS.map((m) => m.name).join(", ")}.`;
+  return `I can tell you your latest result for a marker (for example "latest LDL"), whether a result is optimal (for example "is my ALT optimal?"), what a marker means, what's on your watch list, or what to ask at your visit. Markers in your results: ${allMarkers(results).map((m) => m.name).join(", ")}.`;
 }
 
 export const DISCLAIMER =

@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     "- Write at most two plain sentences. No headings, no bullet points.",
     "",
     `Marker: ${marker}`,
-    `Lab reference range: ${low}–${high} ${unit ?? ""}`,
+    `Lab reference range: ${typeof low === "number" && typeof high === "number" ? `${low}–${high}` : typeof high === "number" ? `below ${high}` : typeof low === "number" ? `above ${low}` : "not given"} ${unit ?? ""}`,
     "Readings (date: value):",
     readingLines,
     "Facts:",
