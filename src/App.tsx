@@ -29,7 +29,7 @@ import {
 } from "./lib/analysis";
 import { answer, DISCLAIMER } from "./lib/chat";
 import { chartReadings, trajectory } from "./lib/trends";
-import { chartPosition, habitChanges, habitCorrelations, habitLines, latestSnapshot, todayIso, type HabitChange, type HabitSnapshot } from "./lib/lifestyle";
+import { chartPosition, habitChanges, habitCorrelations, habitLines, latestSnapshot, todayIso, type HabitSnapshot } from "./lib/lifestyle";
 import { LifestyleCard, type HabitsState } from "./Lifestyle";
 import type { Medication } from "./lib/medications";
 import { MedicationsCard, type MedicationsState } from "./Medications";
@@ -37,6 +37,7 @@ import { MedicationsCard, type MedicationsState } from "./Medications";
 // Key metrics whose trend charts show habit-change markers.
 const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
 import { PdfImport } from "./PdfImport";
+import { Chart } from "./Chart";
 import { scrubText } from "./lib/scrub";
 import { ImportReview } from "./ImportReview";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
@@ -520,11 +521,6 @@ function MarkerDetail({
   }
 
   const s = resultStatus(last);
-  // The chart's normal band is the latest result's own range; each dot is coloured by its own range.
-  const low = last.referenceLow;
-  const high = last.referenceHigh;
-  const range = last.rangeText || rangeLabel(low, high);
-  const hasOptimal = m.optimalLow !== undefined && m.optimalHigh !== undefined;
   const tabs: { id: "graph" | "table" | "explain"; label: string }[] = [
     { id: "graph", label: "Graph View" },
     { id: "table", label: "Table" },
@@ -552,15 +548,8 @@ function MarkerDetail({
             {chartHistory.length} {chartHistory.length === 1 ? "reading" : "readings"}
             {chartHistory.length > 1 && ` since ${chartHistory[0].reportDate.slice(0, 4)}`}
           </p>
-          <Chart history={chartHistory} changes={changes} low={low} high={high} optLow={m.optimalLow ?? null} optHigh={m.optimalHigh ?? null} unit={last.unit} />
+          <Chart history={chartHistory} changes={changes} optLow={m.optimalLow ?? null} optHigh={m.optimalHigh ?? null} unit={last.unit} />
         </div>
-      )}
-      {view === "graph" && (
-        <p className="range-line">
-          {range ? `Normal ${range}` : "No normal range on the report"}
-          {!last.rangeText && range ? ` ${last.unit}` : ""}
-          {hasOptimal && ` · Optimal ${m.optimalLow}–${m.optimalHigh} ${m.unit} (general guide, not from your lab)`}
-        </p>
       )}
 
       {view === "graph" && (() => {
@@ -641,102 +630,6 @@ function MarkerDetail({
         </>
       )}
     </section>
-  );
-}
-
-function Chart({
-  history,
-  changes,
-  low,
-  high,
-  optLow,
-  optHigh,
-  unit,
-}: {
-  history: Result[];
-  changes: HabitChange[];
-  low: number | null;
-  high: number | null;
-  optLow: number | null;
-  optHigh: number | null;
-  unit: string;
-}) {
-  // Fixed drawing area; the SVG scales to the card's full width.
-  const W = 340;
-  const H = 340;
-  const PX = 18; // left/right inset inside the frame
-  const TOP = 26; // room for value labels above the top dot
-  const BOT = 30; // room for year labels below the frame
-  const values = history.map((h) => h.value);
-  const limits = [low, high, optLow, optHigh].filter((v): v is number => v !== null);
-  const yMin = Math.min(...limits, ...values) * 0.9;
-  const yMax = Math.max(...limits, ...values) * 1.05 || 1;
-  const plotW = W - 2 * PX;
-  const plotH = H - TOP - BOT;
-  const x = (i: number) => PX + (i * plotW) / Math.max(1, history.length - 1);
-  const y = (v: number) => TOP + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
-  const points = history.map((h, i) => `${x(i)},${y(h.value)}`).join(" ");
-  // First index of the trailing run of readings outside the lab range (-1 if none).
-  let outStart = -1;
-  for (let i = history.length - 1; i >= 0; i--) {
-    if (resultStatus(history[i]) === "Out of range") outStart = i;
-    else break;
-  }
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Trend chart in ${unit}`}>
-      {outStart >= 0 && (
-        <rect x={x(outStart) - 10} y={TOP} width={PX + plotW - (x(outStart) - 10)} height={plotH} className="out-zone" />
-      )}
-      {(low !== null || high !== null) && (
-        <rect x={PX} y={y(high ?? yMax)} width={plotW} height={Math.max(0, y(low ?? yMin) - y(high ?? yMax))} className="ref-band" />
-      )}
-      {optLow !== null && optHigh !== null && (
-        <rect x={PX} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band" />
-      )}
-      {(low !== null || high !== null) && (
-        <text x={PX + 6} y={(low !== null ? y(low) : TOP + plotH) - 6} className="zone-label">Normal range {rangeLabel(low, high)}</text>
-      )}
-      {changes.map((c, n) => {
-        const pos = chartPosition(history.map((h) => h.reportDate), c.date);
-        if (pos === null) return null;
-        const cx = PX + (pos * plotW) / Math.max(1, history.length - 1);
-        return (
-          <g key={"c" + c.date} className="habit-mark">
-            <title>{c.label}</title>
-            <line x1={cx} x2={cx} y1={TOP} y2={TOP + plotH} />
-            <circle cx={cx} cy={TOP + 8} r={8} />
-            <text x={cx} y={TOP + 11.5} textAnchor="middle">{n + 1}</text>
-          </g>
-        );
-      })}
-      <polyline points={points} className="line" fill="none" />
-      {history.map((h, i) => {
-        const s = resultStatus(h);
-        const cls = s === "In range" ? "dot ok" : s === "Near edge" ? "dot watch" : "dot out";
-        return (
-          <circle key={`${h.reportDate}|${h.clinicName}|${i}`} cx={x(i)} cy={y(h.value)} r={4.5} className={cls}>
-            <title>{`${h.reportDate}: ${h.value} ${h.unit}`}</title>
-          </circle>
-        );
-      })}
-      {/* Value labels on every dot while they fit; with many readings, only the latest. */}
-      {history.map((h, i) =>
-        history.length <= 12 || i === history.length - 1 ? (
-          <text key={`v${h.reportDate}|${i}`} x={x(i)} y={y(h.value) - 9} textAnchor="middle" className="point-label">
-            {h.value}
-          </text>
-        ) : null,
-      )}
-      {/* One year label, under the first reading of each year. */}
-      {history.map((h, i) =>
-        i === 0 || history[i - 1].reportDate.slice(0, 4) !== h.reportDate.slice(0, 4) ? (
-          <text key={`y${h.reportDate}|${i}`} x={x(i)} y={H - 10} textAnchor="middle" className="axis">
-            {h.reportDate.slice(0, 4)}
-          </text>
-        ) : null,
-      )}
-    </svg>
   );
 }
 
