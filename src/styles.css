@@ -94,7 +94,7 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
 .chart-wrap { margin: 4px 0 12px; border: 1px solid #e4e8ec; border-radius: 14px; padding: 12px 8px 4px; background: #fff; }
 .chart-sub { font-size: 14px; color: #6b7785; margin: 0 4px 4px; }
 .zone-label { font-size: 11px; fill: #3c6e9e; }
-.out-zone { fill: rgba(194, 65, 12, 0.08); }
+.out-zone { fill: rgba(194, 65, 12, 0.10); }
 .trend-card { border: 1px solid #e4e8ec; border-radius: 14px; padding: 14px; margin: 12px 0; background: #fff; }
 .trend-card h2 { font-size: 16px; margin: 0 0 8px; }
 .trend-card ul { margin: 0; padding-left: 18px; }
@@ -212,3 +212,12 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .chart-legend .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; border: 1px solid #c9d1d9; }
 .chart-legend .swatch.ref { background: #eef5fb; }
 .chart-legend .swatch.opt { background: #d5eaf8; }
+.chart-legend .swatch.limit { border: 0; border-radius: 0; height: 0; border-top: 2px dashed #e0a21b; vertical-align: 3px; }
+.chart-legend .swatch.optl { border: 0; border-radius: 0; height: 0; border-top: 2px dotted #2f9e6e; vertical-align: 3px; }
+.chart-legend .swatch.dots { border: 0; border-radius: 50%; width: 10px; height: 10px; background: #c2410c; }
+.plot-bg { fill: #fff; }
+.grid { stroke: #e4e8ec; stroke-width: 1; }
+.frame { stroke: #9aa5b1; stroke-width: 1; }
+.limit-line { stroke: #e0a21b; stroke-width: 2; stroke-dasharray: 6 4; }
+.limit-label { font-size: 10px; fill: #a87508; font-weight: 600; }
+.opt-line { stroke: #2f9e6e; stroke-width: 1.5; stroke-dasharray: 2 3; }
