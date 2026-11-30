@@ -84,6 +84,13 @@ export function ImportReview({
           </tbody>
         </table>
       </div>
+      {rows.some((r) => r.source === "ai") ? (
+        <p className="check-note ai" role="note">
+          <strong>Read by AI.</strong> AI can misread dates and numbers. Please check every date and value against your report before saving.
+        </p>
+      ) : (
+        <p className="check-note" role="note">Please check each date and value against your report before saving.</p>
+      )}
       <div className="row">
         <button className="btn" disabled={ticked === 0} onClick={save}>Save {ticked} {ticked === 1 ? "result" : "results"}</button>
         <button className="btn secondary" onClick={onCancel}>Cancel</button>
