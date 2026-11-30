@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readPdf } from "../src/lib/pdfImport";
-import { parseLabcorp } from "../src/lib/labcorp";
+import { parseLabcorp, parseLabcorpTrends } from "../src/lib/labcorp";
+import { chartReadings } from "../src/lib/trends";
 import { parseResultTrends } from "../src/lib/resultTrends";
 import { toImportRows, toResults } from "../src/lib/importRows";
 import { resultStatus } from "../src/lib/analysis";
 import { scrubText } from "../src/lib/scrub";
-import { makeLabcorpPdf } from "./fixtures/labcorpPdf";
+import { makeLabcorpPdf, makeLabcorpTrendsPdf } from "./fixtures/labcorpPdf";
 import type { Result } from "../src/lib/types";
 
 const lib = pdfjs as unknown as typeof import("pdfjs-dist");
@@ -54,5 +55,32 @@ describe("text sent to the AI", () => {
     const sent = scrubText("Patient: Jane Doe\nDOE, JANE  LDL 120 mg/dL on 11/28/2026\nPhone (555) 201-7788", "Jane Doe");
     expect(sent).not.toMatch(/jane|doe|201-7788/i);
     expect(sent).toContain("LDL 120 mg/dL on 11/28/2026");
+  });
+});
+
+describe("MyLabcorp Trends page", () => {
+  it("reads every dated result with its own range and flag", async () => {
+    const pages = (await readPdf(await makeLabcorpTrendsPdf(), lib)).pages;
+    expect(parseResultTrends(pages).recognized).toBe(false);
+    expect(parseLabcorp(pages).recognized).toBe(false);
+    const parsed = parseLabcorpTrends(pages);
+    expect(parsed.rows.map((r) => [r.markerName, r.reportDate, r.value, r.rangeText, r.referenceLow, r.referenceHigh, r.flag])).toEqual([
+      ["Ferritin", "2026-11-14", 150, "30-400 ng/mL", 30, 400, ""],
+      ["Ferritin", "2026-08-07", 25, "30-400 ng/mL", 30, 400, "Low"],
+      ["Ferritin", "2026-03-02", 18.5, "24.0-336.0 ng/mL", 24, 336, "Low"],
+      ["Ferritin", "2025-03-02", 410, "24.0-336.0 ng/mL", 24, 336, "High"],
+    ]);
+  });
+
+  it("is not taken for a Patient Report", async () => {
+    expect(parseLabcorpTrends((await read()).pages).recognized).toBe(false);
+  });
+});
+
+describe("chart readings", () => {
+  it("keeps every reading in the last five years, two in one year included", () => {
+    const r = (reportDate: string, value: number) => ({ reportDate, value }) as Result;
+    const got = chartReadings([r("2026-11-14", 64.3), r("2019-01-01", 10), r("2023-01-31", 23.4), r("2023-12-01", 17.4), r("2021-11-15", 30)]);
+    expect(got.map((h) => h.value)).toEqual([30, 23.4, 17.4, 64.3]);
   });
 });

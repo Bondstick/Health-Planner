@@ -28,7 +28,7 @@ import {
   doctorQuestions,
 } from "./lib/analysis";
 import { answer, DISCLAIMER } from "./lib/chat";
-import { trajectory } from "./lib/trends";
+import { chartReadings, trajectory } from "./lib/trends";
 import { chartPosition, habitChanges, habitCorrelations, habitLines, latestSnapshot, todayIso, type HabitChange, type HabitSnapshot } from "./lib/lifestyle";
 import { LifestyleCard, type HabitsState } from "./Lifestyle";
 import type { Medication } from "./lib/medications";
@@ -502,10 +502,8 @@ function MarkerDetail({
   const history = historyFor(results, name);
   const last = latest(results, name);
   const questions = useMemo(() => (m ? doctorQuestions(results, m) : []), [results, m]);
-  // Chart: the latest reading of each year, for the last five years. The Table tab keeps every result.
-  const byYear = new Map<string, Result>();
-  history.forEach((h) => byYear.set(h.reportDate.slice(0, 4), h));
-  const chartHistory = [...byYear.keys()].sort().slice(-5).map((y) => byYear.get(y)!);
+  // Chart: every reading from the last five years, by date, so two tests in one year both show.
+  const chartHistory = chartReadings(history);
   // Habit changes inside the charted years, shown on key metrics only.
   const chartDates = chartHistory.map((h) => h.reportDate);
   const changes = m && HABIT_MARKER_METRICS.has(m.name)
@@ -550,7 +548,10 @@ function MarkerDetail({
 
       {view === "graph" && (
         <div className="chart-wrap">
-          <p className="chart-sub">{chartHistory.length}-year multi-point chart</p>
+          <p className="chart-sub">
+            {chartHistory.length} {chartHistory.length === 1 ? "reading" : "readings"}
+            {chartHistory.length > 1 && ` since ${chartHistory[0].reportDate.slice(0, 4)}`}
+          </p>
           <Chart history={chartHistory} changes={changes} low={low} high={high} optLow={m.optimalLow ?? null} optHigh={m.optimalHigh ?? null} unit={last.unit} />
         </div>
       )}
@@ -595,7 +596,7 @@ function MarkerDetail({
                   <span className="muted small">These show timing, not cause.</span>
                 </li>
               )}
-              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory} facts={[traj, ...changeFacts, ...links].filter((f): f is string => Boolean(f))} /></li>
+              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory.slice(-20)} facts={[traj, ...changeFacts, ...links].filter((f): f is string => Boolean(f))} /></li>
             </ul>
           </div>
         );
@@ -713,20 +714,28 @@ function Chart({
       {history.map((h, i) => {
         const s = resultStatus(h);
         const cls = s === "In range" ? "dot ok" : s === "Near edge" ? "dot watch" : "dot out";
-        return <circle key={h.reportDate + h.clinicName} cx={x(i)} cy={y(h.value)} r={4.5} className={cls} />;
-      })}
-      {history.map((h, i) => (
-        <text key={"v" + h.reportDate + h.clinicName} x={x(i)} y={y(h.value) - 9} textAnchor="middle" className="point-label">
-          {h.value}
-        </text>
-      ))}
-      {history.map((h, i) => {
         return (
-          <text key={"y" + h.reportDate} x={x(i)} y={H - 10} textAnchor="middle" className="axis">
-            {h.reportDate.slice(0, 4)}
-          </text>
+          <circle key={`${h.reportDate}|${h.clinicName}|${i}`} cx={x(i)} cy={y(h.value)} r={4.5} className={cls}>
+            <title>{`${h.reportDate}: ${h.value} ${h.unit}`}</title>
+          </circle>
         );
       })}
+      {/* Value labels on every dot while they fit; with many readings, only the latest. */}
+      {history.map((h, i) =>
+        history.length <= 12 || i === history.length - 1 ? (
+          <text key={`v${h.reportDate}|${i}`} x={x(i)} y={y(h.value) - 9} textAnchor="middle" className="point-label">
+            {h.value}
+          </text>
+        ) : null,
+      )}
+      {/* One year label, under the first reading of each year. */}
+      {history.map((h, i) =>
+        i === 0 || history[i - 1].reportDate.slice(0, 4) !== h.reportDate.slice(0, 4) ? (
+          <text key={`y${h.reportDate}|${i}`} x={x(i)} y={H - 10} textAnchor="middle" className="axis">
+            {h.reportDate.slice(0, 4)}
+          </text>
+        ) : null,
+      )}
     </svg>
   );
 }
