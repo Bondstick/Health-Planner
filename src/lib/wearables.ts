@@ -110,8 +110,8 @@ export function sleepByDay(sessions: Sample[]): Map<string, number> {
 
 export type RawHealthData = {
   steps?: DayBucket[];
-  restingHr?: DayBucket[];
-  weight?: DayBucket[];
+  restingHr?: Sample[];
+  weight?: Sample[];
   sleep?: Sample[];
   hrv?: Sample[];
   bloodPressure?: Sample[];
@@ -130,8 +130,6 @@ export function summarizeDays(raw: RawHealthData): WearableDay[] {
   };
 
   for (const b of raw.steps ?? []) if (b.value > 0) put(localDay(b.startDate), "steps", round(b.value));
-  for (const b of raw.restingHr ?? []) if (b.value > 0) put(localDay(b.startDate), "restingHr", round(b.value));
-  for (const b of raw.weight ?? []) if (b.value > 0) put(localDay(b.startDate), "weightKg", round(b.value, 1));
   for (const [day, m] of sleepByDay(raw.sleep ?? [])) if (m > 0) put(day, "sleepMinutes", round(m));
   const avg = (list: Sample[] | undefined, pick: (s: Sample) => number | undefined) =>
     averageByDay(
@@ -139,6 +137,9 @@ export function summarizeDays(raw: RawHealthData): WearableDay[] {
         .map((s) => ({ day: localDay(s.startDate), value: pick(s) ?? NaN }))
         .filter((s) => Number.isFinite(s.value)),
     );
+  const positive = (s: Sample) => (s.value > 0 ? s.value : undefined);
+  for (const [day, v] of avg(raw.restingHr, positive)) put(day, "restingHr", round(v));
+  for (const [day, v] of avg(raw.weight, positive)) put(day, "weightKg", round(v, 1));
   for (const [day, v] of avg(raw.hrv, (s) => s.value)) put(day, "hrvMs", round(v));
   for (const [day, v] of avg(raw.bloodPressure, (s) => s.systolic)) put(day, "bpSystolic", round(v));
   for (const [day, v] of avg(raw.bloodPressure, (s) => s.diastolic)) put(day, "bpDiastolic", round(v));

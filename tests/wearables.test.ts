@@ -37,8 +37,11 @@ describe("summarizeDays", () => {
   it("builds one summary per day", () => {
     const days = summarizeDays({
       steps: [{ startDate: at("2026-11-30"), value: 8412.4 }, { startDate: at("2026-12-01"), value: 0 }],
-      restingHr: [{ startDate: at("2026-11-30"), value: 58.6 }],
-      weight: [{ startDate: at("2026-12-01"), value: 72.345 }],
+      restingHr: [
+        { startDate: at("2026-11-30", 6), endDate: at("2026-11-30", 6), value: 58 },
+        { startDate: at("2026-11-30", 7), endDate: at("2026-11-30", 7), value: 59.2 },
+      ],
+      weight: [{ startDate: at("2026-12-01", 7), endDate: at("2026-12-01", 7), value: 72.345 }],
       hrv: [
         { startDate: at("2026-11-30", 3), endDate: at("2026-11-30", 3), value: 40 },
         { startDate: at("2026-11-30", 4), endDate: at("2026-11-30", 4), value: 50 },
@@ -55,7 +58,7 @@ describe("summarizeDays", () => {
     ]);
   });
   it("drops impossible readings", () => {
-    const days = summarizeDays({ restingHr: [{ startDate: at("2026-12-01"), value: 900 }] });
+    const days = summarizeDays({ restingHr: [{ startDate: at("2026-12-01"), endDate: at("2026-12-01"), value: 900 }] });
     expect(days).toEqual([]);
   });
 });
