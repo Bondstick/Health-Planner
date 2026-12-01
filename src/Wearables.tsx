@@ -3,7 +3,9 @@ import { deleteAllCloudWearables, loadCloudWearables, saveCloudWearables } from 
 import {
   connectHealthConnect,
   healthConnectStatus,
-  isAndroidApp,
+  healthSourceName,
+  isIosApp,
+  isPhoneApp,
   markSynced,
   openHealthConnectSettings,
   readHealthConnect,
@@ -18,7 +20,7 @@ export type WearablesState = {
   days: WearableDay[];
   status: "loading" | "ready" | "error";
   onRetry: () => void;
-  // Android app only.
+  // Phone app only (Android or iPhone).
   native: boolean;
   hc: HcStatus | null;
   syncing: boolean;
@@ -30,10 +32,10 @@ export type WearablesState = {
   onDisconnect: (deleteSaved: boolean) => Promise<boolean>;
 };
 
-// Loads the saved daily summaries. In the Android app it also syncs from
-// Health Connect once when the app opens, if Health Connect is already allowed.
+// Loads the saved daily summaries. In the phone app it also syncs from Health
+// Connect (Android) or Apple Health (iPhone) once when the app opens, if already allowed.
 export function useWearables(uid: string): WearablesState {
-  const native = isAndroidApp();
+  const native = isPhoneApp();
   const [days, setDays] = useState<WearableDay[]>([]);
   const [status, setStatus] = useState<WearablesState["status"]>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -77,9 +79,9 @@ export function useWearables(uid: string): WearablesState {
           for (const d of fresh) byDate.set(d.date, d);
           return [...byDate.values()];
         });
-        setSyncMessage(fresh.length ? `Synced ${fresh.length} ${fresh.length === 1 ? "day" : "days"}.` : `Synced. Health Connect had no readings since ${result.from}.`);
+        setSyncMessage(fresh.length ? `Synced ${fresh.length} ${fresh.length === 1 ? "day" : "days"}.` : `Synced. ${healthSourceName()} had no readings since ${result.from}.`);
       } catch (err) {
-        console.error("Health Connect sync failed", err);
+        console.error(`${healthSourceName()} sync failed`, err);
         setSyncMessage("Couldn't sync. Check your connection and try again.");
       }
       setSyncing(false);
@@ -135,11 +137,11 @@ export function useWearables(uid: string): WearablesState {
             autoSynced.current = true;
             void sync(s);
           }
-          else setSyncMessage("Nothing was allowed. You can try again, or change it in Health Connect settings.");
+          else setSyncMessage(`Nothing was allowed. You can try again, or change it in ${healthSourceName()} settings.`);
         })
         .catch((err) => {
           console.error("Health Connect permission failed", err);
-          setSyncMessage("Couldn't open Health Connect.");
+          setSyncMessage(`Couldn't open ${healthSourceName()}.`);
         });
     },
     onSync: () => void sync(hc),
@@ -159,7 +161,7 @@ export function useWearables(uid: string): WearablesState {
         );
         return true;
       } catch (err) {
-        console.error("Disconnecting Health Connect failed", err);
+        console.error(`Disconnecting ${healthSourceName()} failed`, err);
         return false;
       }
     },
@@ -167,7 +169,7 @@ export function useWearables(uid: string): WearablesState {
 }
 
 // Steps, sleep and heart data from the phone. Read-only on the website;
-// in the Android app it also has Connect and Sync buttons.
+// in the phone app it also has Connect and Sync buttons.
 export function WearablesCard({ state }: { state: WearablesState }) {
   const { days, status, native } = state;
   const latest = latestDay(days);
@@ -190,7 +192,7 @@ export function WearablesCard({ state }: { state: WearablesState }) {
         <>
           <p className="muted small">Latest day, {latest.date}</p>
           <ul className="habit-list">{wearableLines(latest).map((l) => <li key={l}>{l}</li>)}</ul>
-          <p className="muted small">{count} {count === 1 ? "day" : "days"} saved from Health Connect.</p>
+          <p className="muted small">{count} {count === 1 ? "day" : "days"} saved from your phone.</p>
         </>
       )}
     </div>
@@ -199,7 +201,11 @@ export function WearablesCard({ state }: { state: WearablesState }) {
 
 function HealthConnectControls({ state }: { state: WearablesState }) {
   const { hc, syncMessage } = state;
-  if (!hc) return <p className="muted">Checking Health Connect…</p>;
+  const name = healthSourceName();
+  if (!hc) return <p className="muted">Checking {name}…</p>;
+  if (hc.kind === "unavailable" && isIosApp()) {
+    return <p className="muted">Apple Health isn't available on this device. It works on iPhone, not iPad.</p>;
+  }
   if (hc.kind === "unavailable") {
     return (
       <>
@@ -214,9 +220,9 @@ function HealthConnectControls({ state }: { state: WearablesState }) {
     return (
       <>
         <p className="muted">
-          Bring in steps, sleep, resting heart rate, HRV, weight, blood pressure and glucose from Health Connect. Health Planner only reads; it never changes your Health Connect data.
+          Bring in steps, sleep, resting heart rate, HRV, weight, blood pressure and glucose from {name}. Health Planner only reads; it never changes your {name} data.
         </p>
-        <button className="btn full" onClick={state.onConnect}>Connect Health Connect</button>
+        <button className="btn full" onClick={state.onConnect}>Connect {name}</button>
         {syncMessage && <p className="muted" role="status">{syncMessage}</p>}
       </>
     );
@@ -227,8 +233,12 @@ function HealthConnectControls({ state }: { state: WearablesState }) {
 
 const openSettings = () => void openHealthConnectSettings().catch(() => {});
 
+// iPhone has no button that opens an app's Health permissions, so say where they are.
+const IOS_PERMISSIONS = "open the Health app, tap your picture at the top, then Apps, then Health Planner";
+
 function ConnectedControls({ state, historyNote }: { state: WearablesState; historyNote: string | null }) {
   const { syncing, syncMessage, days } = state;
+  const ios = isIosApp();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -243,15 +253,18 @@ function ConnectedControls({ state, historyNote }: { state: WearablesState; hist
 
   return (
     <>
-      <p className="muted small">Connected to Health Connect.</p>
+      <p className="muted small">Connected to {healthSourceName()}.</p>
       <div className="row">
         <button className="btn" disabled={syncing} onClick={state.onSync}>{syncing ? "Syncing…" : "Sync now"}</button>
-        <button className="btn secondary" onClick={openSettings}>Manage permissions</button>
+        {!ios && <button className="btn secondary" onClick={openSettings}>Manage permissions</button>}
       </div>
+      {ios && <p className="muted small">To change what Health Planner can read, {IOS_PERMISSIONS}.</p>}
       {syncMessage && <p className="muted" role="status">{syncMessage}</p>}
       {state.lastRead && state.lastRead.days.length === 0 && (
         <p className="muted small">
-          Not seeing your data? Health Planner can only read what your watch or fitness app shares. In Health Connect, open App permissions, tap that app, and allow it to share each item.
+          {ios
+            ? `Not seeing your data? Health Planner can only read what's in the Health app, and only the items you allowed. To check, ${IOS_PERMISSIONS}.`
+            : "Not seeing your data? Health Planner can only read what your watch or fitness app shares. In Health Connect, open App permissions, tap that app, and allow it to share each item."}
         </p>
       )}
       {state.lastRead && <ReadDetails read={state.lastRead} />}
@@ -261,7 +274,8 @@ function ConnectedControls({ state, historyNote }: { state: WearablesState; hist
       ) : (
         <div>
           <p>
-            Health Planner will stop syncing from this phone. To also remove its access, tap "Manage permissions" and choose "Remove access" for Health Planner.
+            Health Planner will stop syncing from this phone. To also remove its access,{" "}
+            {ios ? `${IOS_PERMISSIONS}, and turn everything off.` : `tap "Manage permissions" and choose "Remove access" for Health Planner.`}
           </p>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="row">

@@ -12,6 +12,7 @@
   "dependencies": {
     "@capacitor/android": "8.3.7",
     "@capacitor/core": "8.3.7",
+    "@capacitor/ios": "8.3.7",
     "@capgo/capacitor-health": "8.14.1",
     "firebase": "^11.10.0",
     "pdfjs-dist": "^4.10.38",

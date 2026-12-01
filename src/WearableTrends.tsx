@@ -50,7 +50,7 @@ export function WearableTrends({ days }: { days: WearableDay[] }) {
           );
         })}
       </div>
-      {latest && <p className="muted small">From Health Connect, last day {latest.date}.</p>}
+      {latest && <p className="muted small">From your phone, last day {latest.date}.</p>}
     </>
   );
 }
