@@ -79,6 +79,12 @@ export function startEpicSignIn(server: EpicServer = EPIC_SANDBOX): Window | nul
   const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
   const top = Math.max(0, window.screenY + (window.outerHeight - h) / 2);
   // Opened empty first, while still inside the click, then pointed at MyChart.
+  // Clear any answer left over from an earlier try.
+  try {
+    localStorage.removeItem(HANDOFF_KEY);
+  } catch {
+    // Storage blocked.
+  }
   const popup = window.open("", "epic-signin", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
   const verifier = randomString(48);
   // The state says which way the sign-in went, so the callback page knows
@@ -180,16 +186,31 @@ export function onEpicPopupReturn(handle: () => void): () => void {
     window.clearInterval(timer);
     ch?.close();
   }
-  // Clear any answer left over from an earlier try.
-  try {
-    localStorage.removeItem(HANDOFF_KEY);
-  } catch {
-    // Storage blocked.
-  }
+  readHandoff(); // it may already be waiting
   return () => {
     done = true;
     stop();
   };
+}
+
+// True while a small-window sign-in started in this tab hasn't come back yet,
+// so the card can pick up waiting again after you leave My Data and return.
+export function waitingForEpicPopup(): boolean {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null");
+    return Boolean(pending?.state?.startsWith(POPUP_PREFIX));
+  } catch {
+    return false;
+  }
+}
+
+export function forgetEpicSignIn(): void {
+  try {
+    sessionStorage.removeItem(PENDING_KEY);
+    localStorage.removeItem(HANDOFF_KEY);
+  } catch {
+    // Storage blocked.
+  }
 }
 
 export function hasEpicReturn(): boolean {
