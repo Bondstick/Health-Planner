@@ -132,7 +132,7 @@ export default function App({
     onRetry: () => setHabitsAttempt((n) => n + 1),
   };
 
-  // Wearable summaries; in the Android app this also syncs Health Connect on open.
+  // Wearable summaries; in the phone app this also syncs Health Connect / Apple Health on open.
   const wearables = useWearables(user.uid);
 
   const medications: MedicationsState = {
@@ -805,7 +805,7 @@ function AddResults({
   return (
     <section>
       <h1>{ADD_PAGE}</h1>
-      {/* In the Android app, Health Connect comes first; on the website it sits with habits. */}
+      {/* In the phone app, the health connection comes first; on the website it sits with habits. */}
       {wearables.native && <WearablesCard state={wearables} />}
       <EpicImport uid={uid} existing={existing} medications={medications} onSave={onSave} />
       <PdfImport existing={existing} onSave={onSave} personName={personName} />

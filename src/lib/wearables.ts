@@ -1,4 +1,4 @@
-// Daily wearable summaries read from Health Connect on the Android app.
+// Daily wearable summaries read from Health Connect (Android) or Apple Health (iPhone).
 // Only one small summary per day is kept (no raw heart-rate streams):
 //   users/{uid}/wearables/{YYYY-MM-DD}
 import { todayIso } from "./lifestyle";

@@ -33,6 +33,26 @@ describe("sleep", () => {
   });
 });
 
+describe("Apple Health sleep", () => {
+  // iPhone returns one sample per stage, plus "in bed" from the phone itself.
+  const seg = (start: number, end: number, stage: string, sourceId: string) => {
+    const startDate = at("2026-12-01", start);
+    const endDate = at("2026-12-01", end);
+    const durationMinutes = (end - start) * 60;
+    return { startDate, endDate, value: durationMinutes, sourceId, stages: [{ stage, durationMinutes }] };
+  };
+  it("adds up the asleep stages and ignores in bed and awake", () => {
+    const nights = sleepByDay([
+      seg(0, 3, "light", "watch"),
+      seg(3, 4, "awake", "watch"),
+      seg(4, 5, "deep", "watch"),
+      seg(5, 7, "rem", "watch"),
+      seg(0, 8, "inBed", "phone"),
+    ]);
+    expect(nights.get("2026-12-01")).toBe(360);
+  });
+});
+
 describe("summarizeDays", () => {
   it("builds one summary per day", () => {
     const days = summarizeDays({

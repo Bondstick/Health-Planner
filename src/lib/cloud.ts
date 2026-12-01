@@ -3,7 +3,7 @@
 //   users/{uid}/results/{id}  one document per result
 //   users/{uid}/medications/{id}  one document per medication the user added
 //   users/{uid}/lifestyle/{date}  one snapshot of the user's habits per day they were saved
-//   users/{uid}/wearables/{date}  one daily summary from Health Connect (Android app)
+//   users/{uid}/wearables/{date}  one daily summary from Health Connect (Android) or Apple Health (iPhone)
 // Only parsed results are stored, never the PDF files.
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { fbDb } from "./firebase";
