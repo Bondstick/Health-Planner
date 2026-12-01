@@ -181,7 +181,7 @@ export async function saveCloudWearables(uid: string, days: WearableDay[]): Prom
   }
 }
 
-async function deleteAllCloudWearables(uid: string): Promise<void> {
+export async function deleteAllCloudWearables(uid: string): Promise<void> {
   const list = await loadCloudWearables(uid);
   for (let i = 0; i < list.length; i += BATCH) {
     const b = writeBatch(fbDb());

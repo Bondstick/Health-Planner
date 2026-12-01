@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadCloudWearables, saveCloudWearables } from "./lib/cloud";
+import { deleteAllCloudWearables, loadCloudWearables, saveCloudWearables } from "./lib/cloud";
 import {
   connectHealthConnect,
   healthConnectStatus,
@@ -7,6 +7,7 @@ import {
   markSynced,
   openHealthConnectSettings,
   readHealthConnect,
+  setSyncOff,
   type HcStatus,
 } from "./lib/healthConnect";
 import { todayIso } from "./lib/lifestyle";
@@ -23,6 +24,8 @@ export type WearablesState = {
   syncMessage: string | null;
   onConnect: () => void;
   onSync: () => void;
+  // Stops syncing on this phone; optionally deletes what was saved to the account.
+  onDisconnect: (deleteSaved: boolean) => Promise<boolean>;
 };
 
 // Loads the saved daily summaries. In the Android app it also syncs from
@@ -79,26 +82,36 @@ export function useWearables(uid: string): WearablesState {
     [uid],
   );
 
+  // Checks Health Connect when the app opens, and again whenever the person comes
+  // back to it (for example after changing permissions in Health Connect).
   useEffect(() => {
     if (!native) return;
     let cancelled = false;
-    healthConnectStatus()
-      .then((s) => {
-        if (cancelled) return;
-        setHc(s);
-        if (s.kind === "connected" && !autoSynced.current) {
-          autoSynced.current = true;
-          void sync(s);
-        }
-      })
-      .catch((err) => {
-        console.error("Health Connect check failed", err);
-        if (!cancelled) setHc({ kind: "unavailable" });
-      });
+    const check = () =>
+      healthConnectStatus(uid)
+        .then((s) => {
+          if (cancelled) return;
+          setHc(s);
+          if (s.kind === "connected" && !autoSynced.current) {
+            autoSynced.current = true;
+            void sync(s);
+          }
+          if (s.kind !== "connected") autoSynced.current = false;
+        })
+        .catch((err) => {
+          console.error("Health Connect check failed", err);
+          if (!cancelled) setHc({ kind: "unavailable" });
+        });
+    void check();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [native, sync]);
+  }, [native, uid, sync]);
 
   return {
     days,
@@ -109,10 +122,13 @@ export function useWearables(uid: string): WearablesState {
     syncing,
     syncMessage,
     onConnect: () => {
-      connectHealthConnect()
+      connectHealthConnect(uid)
         .then((s) => {
           setHc(s);
-          if (s.kind === "connected") void sync(s);
+          if (s.kind === "connected") {
+            autoSynced.current = true;
+            void sync(s);
+          }
           else setSyncMessage("Nothing was allowed. You can try again, or change it in Health Connect settings.");
         })
         .catch((err) => {
@@ -121,6 +137,26 @@ export function useWearables(uid: string): WearablesState {
         });
     },
     onSync: () => void sync(hc),
+    onDisconnect: async (deleteSaved) => {
+      try {
+        if (deleteSaved) {
+          await deleteAllCloudWearables(uid);
+          setDays([]);
+        }
+        setSyncOff(uid, true);
+        autoSynced.current = false;
+        setHc({ kind: "not-connected" });
+        setSyncMessage(
+          deleteSaved
+            ? "Disconnected and your wearable data was deleted from your account."
+            : "Disconnected. Health Planner won't sync from this phone until you connect again.",
+        );
+        return true;
+      } catch (err) {
+        console.error("Disconnecting Health Connect failed", err);
+        return false;
+      }
+    },
   };
 }
 
@@ -156,7 +192,7 @@ export function WearablesCard({ state }: { state: WearablesState }) {
 }
 
 function HealthConnectControls({ state }: { state: WearablesState }) {
-  const { hc, syncing, syncMessage } = state;
+  const { hc, syncMessage } = state;
   if (!hc) return <p className="muted">Checking Health Connect…</p>;
   if (hc.kind === "unavailable") {
     return (
@@ -164,7 +200,7 @@ function HealthConnectControls({ state }: { state: WearablesState }) {
         <p className="muted">
           Health Connect isn't ready on this phone. On Android 13 or older, install or update "Health Connect" from the Play Store, then come back.
         </p>
-        <button className="btn secondary" onClick={() => void openHealthConnectSettings().catch(() => {})}>Open Health Connect</button>
+        <button className="btn secondary" onClick={openSettings}>Open Health Connect</button>
       </>
     );
   }
@@ -180,15 +216,51 @@ function HealthConnectControls({ state }: { state: WearablesState }) {
     );
   }
   const historyNote = hc.history ? null : "Only the last 30 days can be read on this phone.";
+  return <ConnectedControls state={state} historyNote={historyNote} />;
+}
+
+const openSettings = () => void openHealthConnectSettings().catch(() => {});
+
+function ConnectedControls({ state, historyNote }: { state: WearablesState; historyNote: string | null }) {
+  const { syncing, syncMessage, days } = state;
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function disconnect(deleteSaved: boolean) {
+    setBusy(true);
+    setError(null);
+    if (await state.onDisconnect(deleteSaved)) setConfirming(false);
+    else setError("Couldn't finish. Check your connection and try again.");
+    setBusy(false);
+  }
+
   return (
     <>
+      <p className="muted small">Connected to Health Connect.</p>
       <div className="row">
         <button className="btn" disabled={syncing} onClick={state.onSync}>{syncing ? "Syncing…" : "Sync now"}</button>
-        <button className="btn secondary" onClick={() => void openHealthConnectSettings().catch(() => {})}>Health Connect settings</button>
+        <button className="btn secondary" onClick={openSettings}>Manage permissions</button>
       </div>
       {syncMessage && <p className="muted" role="status">{syncMessage}</p>}
       {historyNote && <p className="muted small">{historyNote}</p>}
+      {!confirming ? (
+        <button className="link danger-link" onClick={() => setConfirming(true)}>Disconnect</button>
+      ) : (
+        <div>
+          <p>
+            Health Planner will stop syncing from this phone. To also remove its access, tap "Manage permissions" and choose "Remove access" for Health Planner.
+          </p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="row">
+            <button className="btn secondary" disabled={busy} onClick={() => void disconnect(false)}>Disconnect</button>
+            {days.length > 0 && (
+              <button className="btn danger" disabled={busy} onClick={() => void disconnect(true)}>Disconnect and delete saved data</button>
+            )}
+            <button className="btn secondary" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
     </>
   );
 }
-
