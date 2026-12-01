@@ -47,6 +47,7 @@ import { EpicImport } from "./EpicImport";
 import { MarkerExplain } from "./MarkerExplain";
 import { hasEpicReturn } from "./lib/epic";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
+import { Logo } from "./Logo";
 
 type Tab = "home" | "add" | "visit" | "ask" | "settings";
 
@@ -188,7 +189,7 @@ export default function App({
   return (
     <div className="app">
       <header className="top">
-        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }}>Health Planner</button>
+        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }} aria-label="Home"><Logo /></button>
         {profileLabel(profile) && <span className="profile-pill">{profileLabel(profile)}</span>}
       </header>
 

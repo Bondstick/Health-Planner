@@ -6,6 +6,7 @@ import {
 } from "firebase/auth";
 import { fbAuth } from "./lib/firebase";
 import { EMPTY_PROFILE, GENDERS, type Profile } from "./lib/profile";
+import { Logo } from "./Logo";
 
 type Mode = "login" | "signup" | "reset";
 
@@ -113,7 +114,7 @@ export function AuthScreen() {
   return (
     <div className="app auth-page">
       <header className="top">
-        <span className="brand">Health Planner</span>
+        <span className="brand"><Logo /></span>
       </header>
       <main className="content">
         <h1>{mode === "login" ? "Log in" : mode === "signup" ? "Create your account" : "Reset your password"}</h1>
@@ -164,7 +165,7 @@ export function MoveLocalData({ count, onMove, onSkip }: { count: number; onMove
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="app">
-      <header className="top"><span className="brand">Health Planner</span></header>
+      <header className="top"><span className="brand"><Logo /></span></header>
       <main className="content">
         <h1>Move your saved results?</h1>
         <div className="card">
@@ -203,7 +204,7 @@ export function FinishProfile({ onSave }: { onSave: (p: Profile) => Promise<void
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="app">
-      <header className="top"><span className="brand">Health Planner</span></header>
+      <header className="top"><span className="brand"><Logo /></span></header>
       <main className="content">
         <h1>About you</h1>
         <form
