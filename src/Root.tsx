@@ -7,6 +7,7 @@ import { loadCloudProfile, loadCloudResults, saveCloudProfile, syncCloudResults 
 import { clearLocalData, hasSavedResults, loadResults, mergeResults, withoutSample } from "./lib/storage";
 import type { Profile } from "./lib/profile";
 import type { Result } from "./lib/types";
+import { Logo } from "./Logo";
 
 type Loaded = { profile: Profile | null; results: Result[]; local: Result[] };
 
@@ -148,7 +149,7 @@ function loadErrorText(code: string): string {
 function Message({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="app">
-      <header className="top"><span className="brand">Health Planner</span></header>
+      <header className="top"><span className="brand"><Logo /></span></header>
       <main className="content">
         <h1>{title}</h1>
         {children && <div className="card">{children}</div>}
