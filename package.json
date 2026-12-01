@@ -10,12 +10,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor/android": "8.3.7",
+    "@capacitor/core": "8.3.7",
+    "@capgo/capacitor-health": "8.14.1",
     "firebase": "^11.10.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.3.7",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",

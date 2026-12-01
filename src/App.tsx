@@ -33,6 +33,7 @@ import { chartPosition, habitChanges, habitCorrelations, habitLines, latestSnaps
 import { LifestyleCard, type HabitsState } from "./Lifestyle";
 import type { Medication } from "./lib/medications";
 import { MedicationsCard, type MedicationsState } from "./Medications";
+import { WearablesCard, useWearables, type WearablesState } from "./Wearables";
 
 // Key metrics whose trend charts show habit-change markers.
 const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
@@ -129,6 +130,9 @@ export default function App({
     onRetry: () => setHabitsAttempt((n) => n + 1),
   };
 
+  // Wearable summaries; in the Android app this also syncs Health Connect on open.
+  const wearables = useWearables(user.uid);
+
   const medications: MedicationsState = {
     meds,
     status: medsStatus,
@@ -209,6 +213,7 @@ export default function App({
             personName={profile.name}
             medications={medications}
             habits={habits}
+            wearables={wearables}
             onSave={(rows) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
@@ -747,6 +752,7 @@ function AddResults({
   personName,
   medications,
   habits,
+  wearables,
   onSave,
 }: {
   uid: string;
@@ -754,6 +760,7 @@ function AddResults({
   personName: string;
   medications: MedicationsState;
   habits: HabitsState;
+  wearables: WearablesState;
   onSave: (rows: Result[]) => void;
 }) {
   const [reportDate, setReportDate] = useState("");
@@ -791,6 +798,8 @@ function AddResults({
   return (
     <section>
       <h1>{ADD_PAGE}</h1>
+      {/* In the Android app, Health Connect comes first; on the website it sits with habits. */}
+      {wearables.native && <WearablesCard state={wearables} />}
       <EpicImport uid={uid} existing={existing} medications={medications} onSave={onSave} />
       <PdfImport existing={existing} onSave={onSave} personName={personName} />
       <ReportImport existing={existing} onSave={onSave} personName={personName} />
@@ -832,6 +841,7 @@ function AddResults({
       </div>
       <MedicationsCard state={medications} />
       <LifestyleCard state={habits} />
+      {!wearables.native && <WearablesCard state={wearables} />}
     </section>
   );
 }
@@ -1168,7 +1178,7 @@ function DataCard({ user, resultCount, onDeleteResults }: { user: User; resultCo
         <button className="link danger-link" onClick={() => setDeleting(true)}>Delete my account</button>
       ) : (
         <div>
-          <p>This permanently deletes your account, profile, medications, habits and every saved result. It can't be undone.</p>
+          <p>This permanently deletes your account, profile, medications, habits, wearable data and every saved result. It can't be undone.</p>
           <label>Enter your password to confirm
             <input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
           </label>

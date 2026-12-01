@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Health Planner</string>
+    <string name="title_activity_main">Health Planner</string>
+    <string name="package_name">com.bondstick.healthplanner</string>
+    <string name="custom_url_scheme">com.bondstick.healthplanner</string>
+    <!-- Shown by Health Connect when someone taps "Privacy policy" for this app. -->
+    <string name="health_connect_privacy_policy_url">https://health-planner-five.vercel.app/terms</string>
+</resources>
