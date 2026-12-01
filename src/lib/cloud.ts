@@ -3,11 +3,13 @@
 //   users/{uid}/results/{id}  one document per result
 //   users/{uid}/medications/{id}  one document per medication the user added
 //   users/{uid}/lifestyle/{date}  one snapshot of the user's habits per day they were saved
+//   users/{uid}/wearables/{date}  one daily summary from Health Connect (Android app)
 // Only parsed results are stored, never the PDF files.
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { fbDb } from "./firebase";
 import type { HabitSnapshot, Habits, Smoking } from "./lifestyle";
 import type { Medication } from "./medications";
+import { WEARABLE_FIELDS, type WearableDay } from "./wearables";
 import { EMPTY_PROFILE, type Profile } from "./profile";
 import { resultKey } from "./storage";
 import type { Result } from "./types";
@@ -158,11 +160,42 @@ async function deleteAllCloudHabits(uid: string): Promise<void> {
   }
 }
 
-// Deletes the profile, every saved result, medication and habit snapshot for this user.
+export async function loadCloudWearables(uid: string): Promise<WearableDay[]> {
+  const snap = await getDocs(collection(fbDb(), "users", uid, "wearables"));
+  return snap.docs.map((d) => {
+    const w = d.data();
+    const day = { date: d.id } as WearableDay;
+    for (const f of WEARABLE_FIELDS) day[f] = num(w[f]);
+    return day;
+  });
+}
+
+// One summary per day: syncing again replaces that day's summary.
+export async function saveCloudWearables(uid: string, days: WearableDay[]): Promise<void> {
+  for (let i = 0; i < days.length; i += BATCH) {
+    const b = writeBatch(fbDb());
+    days.slice(i, i + BATCH).forEach(({ date, ...fields }) =>
+      b.set(doc(fbDb(), "users", uid, "wearables", date), { ...fields, source: "health-connect", savedAt: serverTimestamp() }),
+    );
+    await b.commit();
+  }
+}
+
+async function deleteAllCloudWearables(uid: string): Promise<void> {
+  const list = await loadCloudWearables(uid);
+  for (let i = 0; i < list.length; i += BATCH) {
+    const b = writeBatch(fbDb());
+    list.slice(i, i + BATCH).forEach((w) => b.delete(doc(fbDb(), "users", uid, "wearables", w.date)));
+    await b.commit();
+  }
+}
+
+// Deletes the profile, every saved result, medication, habit snapshot and wearable summary for this user.
 export async function deleteAllCloudData(uid: string): Promise<void> {
   const results = await loadCloudResults(uid);
   await syncCloudResults(uid, results, []);
   await deleteAllCloudMedications(uid);
   await deleteAllCloudHabits(uid);
+  await deleteAllCloudWearables(uid);
   await deleteDoc(doc(fbDb(), "users", uid));
 }

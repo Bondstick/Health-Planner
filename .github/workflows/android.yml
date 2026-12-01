@@ -1,0 +1,74 @@
+# Builds the Android test app (APK) and puts it on the "android-test" release,
+# so it can be downloaded straight to a phone.
+name: Android test app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "android/**"
+      - "capacitor.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      # The Android SDK is already installed on GitHub's Ubuntu runners (ANDROID_HOME).
+
+      # Keep the same debug signing key between builds, so a new APK installs
+      # over the old one without uninstalling (and without losing permissions).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk health-planner-test.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: health-planner-test-apk
+          path: health-planner-test.apk
+
+      - name: Publish to the android-test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-test --cleanup-tag --yes || true
+          gh release create android-test health-planner-test.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Health Planner Android test app" \
+            --notes "Test build from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Not for the Play Store."
