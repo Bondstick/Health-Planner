@@ -44,6 +44,7 @@ import { Chart } from "./Chart";
 import { scrubText } from "./lib/scrub";
 import { ImportReview } from "./ImportReview";
 import { EpicImport } from "./EpicImport";
+import { ExplainSheet, MarkerExplain } from "./MarkerExplain";
 import { hasEpicReturn } from "./lib/epic";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 
@@ -309,6 +310,7 @@ function Home({
   wearableDays: WearableDay[];
 }) {
   const [query, setQuery] = useState("");
+  const [explaining, setExplaining] = useState<{ name: string; unit: string } | null>(null);
 
   if (results.length === 0) {
     return (
@@ -357,7 +359,8 @@ function Home({
           const s = resultStatus(last);
           const dir = last.value > first.value ? "Rising" : last.value < first.value ? "Falling" : "Stable";
           return (
-            <button key={m.name} className="metric-card" onClick={() => onOpen(m.name)}>
+            <div key={m.name} className="metric-wrap">
+            <button className="metric-card" onClick={() => onOpen(m.name)}>
               <span className="metric-text">
                 <span className="metric-name">{m.name}</span>
                 <span className={`metric-value ${badgeClass(s)}`}>
@@ -369,9 +372,20 @@ function Home({
               </span>
               <RangeBar value={last.value} low={last.referenceLow} high={last.referenceHigh} tone={badgeClass(s)} />
             </button>
+            <button
+              className="metric-info"
+              onClick={() => setExplaining({ name: m.name, unit: last.unit })}
+              aria-label={`What is ${m.name}? Explain with AI`}
+              title="Explain with AI"
+            >
+              ⓘ
+            </button>
+            </div>
           );
         })}
       </div>
+
+      {explaining && <ExplainSheet name={explaining.name} unit={explaining.unit} onClose={() => setExplaining(null)} />}
 
       {flags.length > 0 && (
         <div className="card watch">
@@ -546,7 +560,10 @@ function MarkerDetail({
   return (
     <section>
       <div className="marker-head">
-        <h1>{m.name}</h1>
+        <h1>
+          {m.name}{" "}
+          <button className="metric-info inline" onClick={() => setView("explain")} aria-label={`What is ${m.name}? Explain with AI`} title="Explain with AI">ⓘ</button>
+        </h1>
         <p className="muted">{last.value} {last.unit} · {last.reportDate}</p>
       </div>
 
@@ -632,6 +649,10 @@ function MarkerDetail({
 
       {view === "explain" && (
         <>
+          <div className="card">
+            <h2>What is {m.name}?</h2>
+            <MarkerExplain key={m.name} name={m.name} unit={last.unit} />
+          </div>
           <div className="card">
             <h2>What this means</h2>
             <p>{explain(results, m)}</p>
