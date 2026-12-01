@@ -9,6 +9,8 @@ import {
   finishEpicSignIn,
   hasEpicReturn,
   onEpicPopupReturn,
+  waitingForEpicPopup,
+  forgetEpicSignIn,
   medicationRequestsToMeds,
   observationsToRows,
   startEpicSignIn,
@@ -17,6 +19,9 @@ import {
 import { cleanMedication, medicationSummary } from "./lib/medications";
 import { toImportRows, type ImportRow } from "./lib/importRows";
 import type { Result } from "./lib/types";
+
+// The last review or error, kept while you visit other pages.
+let kept: State | null = null;
 
 type MedPick = EpicMedication & { include: boolean };
 
@@ -46,9 +51,18 @@ export function EpicImport({
   medications: MedicationsState;
   onSave: (rows: Result[]) => void;
 }) {
-  const [state, setState] = useState<State>(() =>
-    hasEpicReturn() ? { step: "working", what: "Finishing MyChart sign-in…" } : { step: "idle" },
+  const [state, setStateRaw] = useState<State>(() =>
+    hasEpicReturn() ? { step: "working", what: "Finishing MyChart sign-in…" } : kept ?? { step: "idle" },
   );
+  // Results and errors outlive a trip to another page (this card is rebuilt when
+  // you come back to My Data), so nothing from MyChart is lost by switching pages.
+  const setState = (next: State | ((s: State) => State)) => {
+    setStateRaw((prev) => {
+      const s = typeof next === "function" ? next(prev) : next;
+      kept = s.step === "review" || s.step === "error" ? s : null;
+      return s;
+    });
+  };
   const [medErr, setMedErr] = useState<string | null>(null);
   const [addingMeds, setAddingMeds] = useState(false);
   const [connectedAt, setConnectedAt] = useState<string | null>(() => readConnectedAt(uid));
@@ -94,17 +108,21 @@ export function EpicImport({
         // Storage blocked: the status still shows until the page reloads.
       }
       setConnectedAt(now);
+      kept = { step: "review", review };
       setState({ step: "review", review });
     } catch (e) {
-      setState({ step: "error", message: (e as Error).message || "Something went wrong with MyChart." });
+      kept = { step: "error", message: (e as Error).message || "Something went wrong with MyChart." };
+      setState(kept);
     } finally {
       started.current = false;
     }
   }
 
-  // Back from MyChart after a full-page sign-in.
+  // Back from MyChart after a full-page sign-in, or back on My Data while the
+  // small window is still out: carry on where it left off.
   useEffect(() => {
     if (hasEpicReturn()) void finish();
+    else if (waitingForEpicPopup()) waitForPopup();
     return () => stopWaiting.current?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -117,7 +135,15 @@ export function EpicImport({
         setState({ step: "working", what: "Opening MyChart…" });
         return;
       }
-      setState({ step: "working", what: "Sign in to MyChart in the small window…" });
+      waitForPopup();
+    } catch (e) {
+      setState({ step: "error", message: `Couldn't open MyChart (${(e as Error).message}).` });
+    }
+  }
+
+  function waitForPopup() {
+    stopWaiting.current?.();
+    setState({ step: "working", what: "Sign in to MyChart in the small window…" });
       const stop = onEpicPopupReturn(() => {
         stopWaiting.current?.();
         void finish();
@@ -133,9 +159,6 @@ export function EpicImport({
         window.clearTimeout(timeout);
         stopWaiting.current = null;
       };
-    } catch (e) {
-      setState({ step: "error", message: `Couldn't open MyChart (${(e as Error).message}).` });
-    }
   }
 
   // Close the review once both parts are saved or skipped.
@@ -194,6 +217,7 @@ export function EpicImport({
               className="btn secondary"
               onClick={() => {
                 stopWaiting.current?.();
+                forgetEpicSignIn();
                 setState({ step: "idle" });
               }}
             >
