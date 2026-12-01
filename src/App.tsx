@@ -204,6 +204,7 @@ export default function App({
           ))}
         {tab === "add" && (
           <AddResults
+            uid={user.uid}
             existing={results}
             personName={profile.name}
             medications={medications}
@@ -741,12 +742,14 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
 }
 
 function AddResults({
+  uid,
   existing,
   personName,
   medications,
   habits,
   onSave,
 }: {
+  uid: string;
   existing: Result[];
   personName: string;
   medications: MedicationsState;
@@ -788,7 +791,7 @@ function AddResults({
   return (
     <section>
       <h1>{ADD_PAGE}</h1>
-      <EpicImport existing={existing} medications={medications} onSave={onSave} />
+      <EpicImport uid={uid} existing={existing} medications={medications} onSave={onSave} />
       <PdfImport existing={existing} onSave={onSave} personName={personName} />
       <ReportImport existing={existing} onSave={onSave} personName={personName} />
       <div className="card">

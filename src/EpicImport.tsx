@@ -36,10 +36,12 @@ type State =
 // Connect MyChart (Epic). Sign in there and approve sharing, then check the lab
 // results and medications here before anything is saved.
 export function EpicImport({
+  uid,
   existing,
   medications,
   onSave,
 }: {
+  uid: string;
   existing: Result[];
   medications: MedicationsState;
   onSave: (rows: Result[]) => void;
@@ -49,6 +51,7 @@ export function EpicImport({
   );
   const [medErr, setMedErr] = useState<string | null>(null);
   const [addingMeds, setAddingMeds] = useState(false);
+  const [connectedAt, setConnectedAt] = useState<string | null>(() => readConnectedAt(uid));
   const started = useRef(false);
   const stopWaiting = useRef<(() => void) | null>(null);
   // The latest lists, for when the small window reports back later.
@@ -84,6 +87,13 @@ export function EpicImport({
         if (meds.length) review.meds = meds.map((m) => ({ ...m, include: !m.alreadyListed }));
         else review.medNote = "MyChart didn't share any active medications.";
       }
+      const now = new Date().toISOString();
+      try {
+        localStorage.setItem(CONNECTED_KEY + uid, now);
+      } catch {
+        // Storage blocked: the status still shows until the page reloads.
+      }
+      setConnectedAt(now);
       setState({ step: "review", review });
     } catch (e) {
       setState({ step: "error", message: (e as Error).message || "Something went wrong with MyChart." });
@@ -161,7 +171,12 @@ export function EpicImport({
 
   return (
     <div className="card report-card">
-      <h2>Connect MyChart</h2>
+      <h2>{connectedAt ? "MyChart" : "Connect MyChart"}</h2>
+      {connectedAt && state.step !== "working" && (
+        <p className="epic-connected" role="status">
+          <span aria-hidden="true">✓</span> Connected to MyChart · last import {whenText(connectedAt)}
+        </p>
+      )}
       {(state.step === "idle" || state.step === "error") && (
         <>
           <p className="muted">
@@ -170,7 +185,7 @@ export function EpicImport({
           </p>
           <p className="muted small">Test mode: this connects to {EPIC_SANDBOX.name}, not a real hospital yet.</p>
           {epicClientId ? (
-            <button className="btn" onClick={connect}>Connect MyChart</button>
+            <button className="btn" onClick={connect}>{connectedAt ? "Import again from MyChart" : "Connect MyChart"}</button>
           ) : (
             <p className="muted small">MyChart isn't set up for this site yet (VITE_EPIC_CLIENT_ID is missing).</p>
           )}
@@ -235,4 +250,23 @@ export function EpicImport({
       )}
     </div>
   );
+}
+
+// When the last MyChart import worked. Only the time is kept on this device, never the sign-in.
+const CONNECTED_KEY = "epic-last-connected:";
+
+function readConnectedAt(uid: string): string | null {
+  try {
+    return localStorage.getItem(CONNECTED_KEY + uid);
+  } catch {
+    return null;
+  }
+}
+
+function whenText(iso: string): string {
+  const d = new Date(iso);
+  const mins = Math.round((Date.now() - d.getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
