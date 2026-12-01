@@ -64,30 +64,92 @@ export function authorizeUrl(
   return `${server.authorize}?${p.toString()}`;
 }
 
-// Leave for MyChart. The verifier and state wait in this tab's session storage.
-export async function startEpicSignIn(server: EpicServer = EPIC_SANDBOX): Promise<void> {
+// Name of the channel the small sign-in window uses to hand back what MyChart sent.
+const CHANNEL = "epic-signin";
+const POPUP_PREFIX = "p.";
+
+// Start the MyChart sign-in. Opens a small window when the browser allows it,
+// otherwise leaves this page for MyChart. The verifier and state wait in this
+// tab's session storage. Call it straight from the click, so the window isn't blocked.
+// Returns the small window, or null when the whole page is going to MyChart.
+export function startEpicSignIn(server: EpicServer = EPIC_SANDBOX): Window | null {
+  const w = 520;
+  const h = 720;
+  const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
+  const top = Math.max(0, window.screenY + (window.outerHeight - h) / 2);
+  // Opened empty first, while still inside the click, then pointed at MyChart.
+  const popup = window.open("", "epic-signin", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
   const verifier = randomString(48);
-  const state = randomString(16);
+  // The state says which way the sign-in went, so the callback page knows
+  // whether it is the small window. (A window's name doesn't survive the trip.)
+  const state = (popup ? POPUP_PREFIX : "") + randomString(16);
   const uri = redirectUri(window.location.origin);
   sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, server, redirectUri: uri }));
-  window.location.assign(
-    authorizeUrl(server, { clientId: epicClientId, redirectUri: uri, state, challenge: await codeChallenge(verifier) }),
-  );
+  void codeChallenge(verifier).then((challenge) => {
+    const url = authorizeUrl(server, { clientId: epicClientId, redirectUri: uri, state, challenge });
+    if (popup && !popup.closed) popup.location.href = url;
+    else window.location.assign(url);
+  });
+  return popup;
 }
 
-// ---------- coming back from MyChart ----------
+type EpicReturn = { code: string | null; state: string | null; error: string | null; errorText: string | null };
 
-// Called once at start-up. If this page is the MyChart callback, keep what it
-// sent and tidy the address bar back to "/". Returns true when it was.
-export function captureEpicCallback(): boolean {
-  if (typeof window === "undefined" || window.location.pathname !== CALLBACK_PATH) return false;
+// Called once at start-up. If this page is the MyChart callback:
+// - in the small window: hand the result to the main page and close ("popup");
+// - otherwise: keep the result, tidy the address bar back to "/" ("page").
+export function captureEpicCallback(): "popup" | "page" | null {
+  if (typeof window === "undefined" || window.location.pathname !== CALLBACK_PATH) return null;
   const q = new URLSearchParams(window.location.search);
-  sessionStorage.setItem(
-    RETURN_KEY,
-    JSON.stringify({ code: q.get("code"), state: q.get("state"), error: q.get("error"), errorText: q.get("error_description") }),
-  );
+  const ret: EpicReturn = { code: q.get("code"), state: q.get("state"), error: q.get("error"), errorText: q.get("error_description") };
   window.history.replaceState(null, "", "/");
-  return true;
+  if (ret.state?.startsWith(POPUP_PREFIX)) {
+    // Two routes back, because some sites cut the link to the window that opened them.
+    try {
+      if (window.opener && window.opener.location.origin === window.location.origin) {
+        window.opener.postMessage({ type: CHANNEL, ret }, window.location.origin);
+      }
+    } catch {
+      // No access to the opener: the channel below still reaches it.
+    }
+    try {
+      const ch = new BroadcastChannel(CHANNEL);
+      ch.postMessage(ret);
+      ch.close();
+    } catch {
+      // Old browser: the message above is the only route.
+    }
+    setTimeout(() => window.close(), 300);
+    return "popup";
+  }
+  sessionStorage.setItem(RETURN_KEY, JSON.stringify(ret));
+  return "page";
+}
+
+// The main page waits here for the small window. Returns a function that stops listening.
+export function onEpicPopupReturn(handle: () => void): () => void {
+  let done = false;
+  const take = (ret: EpicReturn) => {
+    if (done) return;
+    done = true;
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify(ret));
+    handle();
+  };
+  const onMessage = (e: MessageEvent) => {
+    if (e.origin === window.location.origin && e.data?.type === CHANNEL) take(e.data.ret);
+  };
+  window.addEventListener("message", onMessage);
+  let ch: BroadcastChannel | null = null;
+  try {
+    ch = new BroadcastChannel(CHANNEL);
+    ch.onmessage = (e) => take(e.data);
+  } catch {
+    ch = null;
+  }
+  return () => {
+    window.removeEventListener("message", onMessage);
+    ch?.close();
+  };
 }
 
 export function hasEpicReturn(): boolean {

@@ -8,6 +8,7 @@ import {
   fetchLabObservations,
   finishEpicSignIn,
   hasEpicReturn,
+  onEpicPopupReturn,
   medicationRequestsToMeds,
   observationsToRows,
   startEpicSignIn,
@@ -49,49 +50,85 @@ export function EpicImport({
   const [medErr, setMedErr] = useState<string | null>(null);
   const [addingMeds, setAddingMeds] = useState(false);
   const started = useRef(false);
+  const stopWaiting = useRef<(() => void) | null>(null);
+  // The latest lists, for when the small window reports back later.
+  const latest = useRef({ existing, meds: medications.meds });
+  latest.current = { existing, meds: medications.meds };
 
-  useEffect(() => {
-    if (!hasEpicReturn() || started.current) return;
+  async function finish() {
+    if (started.current) return;
     started.current = true;
-    (async () => {
-      try {
-        const session = await finishEpicSignIn();
-        setState({ step: "working", what: "Getting your lab results and medications from MyChart…" });
-        const [obs, medReqs] = await Promise.all([
-          fetchLabObservations(session),
-          // Medications are a bonus: if they fail, the lab results still come through.
-          fetchActiveMedicationRequests(session).catch((e: Error) => e),
-        ]);
-        const { rows, unreadable } = observationsToRows(obs);
-        const review: Review = {
-          rows: rows.length ? toImportRows(rows, existing, "epic") : null,
-          labNote: rows.length
-            ? unreadable.length
-              ? `Not added (no number): ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? "…" : ""}`
-              : undefined
-            : "MyChart didn't share any lab results with a number.",
-          meds: null,
-        };
-        if (medReqs instanceof Error) {
-          review.medNote = `Couldn't get medications (${medReqs.message}).`;
-        } else {
-          const meds = medicationRequestsToMeds(medReqs, medications.meds);
-          if (meds.length) review.meds = meds.map((m) => ({ ...m, include: !m.alreadyListed }));
-          else review.medNote = "MyChart didn't share any active medications.";
-        }
-        setState({ step: "review", review });
-      } catch (e) {
-        setState({ step: "error", message: (e as Error).message || "Something went wrong with MyChart." });
+    setState({ step: "working", what: "Finishing MyChart sign-in…" });
+    try {
+      const session = await finishEpicSignIn();
+      setState({ step: "working", what: "Getting your lab results and medications from MyChart…" });
+      const [obs, medReqs] = await Promise.all([
+        fetchLabObservations(session),
+        // Medications are a bonus: if they fail, the lab results still come through.
+        fetchActiveMedicationRequests(session).catch((e: Error) => e),
+      ]);
+      const { rows, unreadable } = observationsToRows(obs);
+      const review: Review = {
+        rows: rows.length ? toImportRows(rows, latest.current.existing, "epic") : null,
+        labNote: rows.length
+          ? unreadable.length
+            ? `Not added (no number): ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? "…" : ""}`
+            : undefined
+          : "MyChart didn't share any lab results with a number.",
+        meds: null,
+      };
+      if (medReqs instanceof Error) {
+        review.medNote = `Couldn't get medications (${medReqs.message}).`;
+      } else {
+        const meds = medicationRequestsToMeds(medReqs, latest.current.meds);
+        if (meds.length) review.meds = meds.map((m) => ({ ...m, include: !m.alreadyListed }));
+        else review.medNote = "MyChart didn't share any active medications.";
       }
-    })();
-    // Runs once, on the way back from MyChart.
+      setState({ step: "review", review });
+    } catch (e) {
+      setState({ step: "error", message: (e as Error).message || "Something went wrong with MyChart." });
+    } finally {
+      started.current = false;
+    }
+  }
+
+  // Back from MyChart after a full-page sign-in.
+  useEffect(() => {
+    if (hasEpicReturn()) void finish();
+    return () => stopWaiting.current?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function connect() {
-    setState({ step: "working", what: "Opening MyChart…" });
+  function connect() {
+    stopWaiting.current?.();
     try {
-      await startEpicSignIn(EPIC_SANDBOX);
+      const popup = startEpicSignIn(EPIC_SANDBOX);
+      if (!popup) {
+        setState({ step: "working", what: "Opening MyChart…" });
+        return;
+      }
+      setState({ step: "working", what: "Sign in to MyChart in the small window…" });
+      const stop = onEpicPopupReturn(() => {
+        stopWaiting.current?.();
+        void finish();
+      });
+      // If the small window is closed before signing in, go back to the button.
+      const timer = window.setInterval(() => {
+        if (popup.closed) {
+          window.setTimeout(() => {
+            if (!hasEpicReturn() && !started.current) {
+              stopWaiting.current?.();
+              setState((s) => (s.step === "working" ? { step: "idle" } : s));
+            }
+          }, 1500);
+          window.clearInterval(timer);
+        }
+      }, 500);
+      stopWaiting.current = () => {
+        stop();
+        window.clearInterval(timer);
+        stopWaiting.current = null;
+      };
     } catch (e) {
       setState({ step: "error", message: `Couldn't open MyChart (${(e as Error).message}).` });
     }
