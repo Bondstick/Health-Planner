@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asleepMinutes, latestDay, sleepByDay, summarizeDays, syncStart, wearableLines, emptyDay } from "../src/lib/wearables";
+import { asleepMinutes, average, emptyDay, latestDay, seriesFor, sleepByDay, summarizeDays, syncStart, wearableLines } from "../src/lib/wearables";
 
 // ISO time for a local date and hour, so tests pass in any time zone.
 const at = (date: string, hour = 0, min = 0) => {
@@ -86,5 +86,20 @@ describe("syncStart", () => {
     expect(day(syncStart(now, "2026-11-30", true))).toBe("2026-11-24");
     expect(day(syncStart(now, "2026-11-10", true))).toBe("2026-11-8");
     expect(day(syncStart(now, "2025-01-01", false))).toBe("2026-11-1");
+  });
+});
+
+describe("trends", () => {
+  it("picks the days with an item, limited to the last N days", () => {
+    const days = [
+      { ...emptyDay("2026-10-01"), steps: 100 },
+      { ...emptyDay("2026-11-30"), steps: 300, weightKg: 70 },
+      { ...emptyDay("2026-11-15"), steps: 200 },
+      { ...emptyDay("2026-11-20") },
+    ];
+    expect(seriesFor(days, "steps", 30, "2026-12-01").map((p) => p.value)).toEqual([200, 300]);
+    expect(seriesFor(days, "steps").length).toBe(3);
+    expect(average(seriesFor(days, "steps", 30, "2026-12-01"))).toBe(250);
+    expect(average([])).toBeNull();
   });
 });

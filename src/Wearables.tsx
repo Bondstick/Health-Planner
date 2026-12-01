@@ -249,6 +249,11 @@ function ConnectedControls({ state, historyNote }: { state: WearablesState; hist
         <button className="btn secondary" onClick={openSettings}>Manage permissions</button>
       </div>
       {syncMessage && <p className="muted" role="status">{syncMessage}</p>}
+      {state.lastRead && state.lastRead.days.length === 0 && (
+        <p className="muted small">
+          Not seeing your data? Health Planner can only read what your watch or fitness app shares. In Health Connect, open App permissions, tap that app, and allow it to share each item.
+        </p>
+      )}
       {state.lastRead && <ReadDetails read={state.lastRead} />}
       {historyNote && <p className="muted small">{historyNote}</p>}
       {!confirming ? (
