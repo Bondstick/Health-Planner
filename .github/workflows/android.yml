@@ -5,7 +5,7 @@ name: Android test app
 on:
   workflow_dispatch:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
     paths:
       - "android/**"
       - "capacitor.config.ts"
@@ -41,6 +41,7 @@ jobs:
 
       # Keep the same debug signing key between builds, so a new APK installs
       # over the old one without uninstalling (and without losing permissions).
+      # Builds run only on main, so they all share main's cached key.
       - uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
@@ -56,6 +57,14 @@ jobs:
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk health-planner-test.apk
+
+      # Fail here, not on the phone, if the APK isn't installable.
+      - name: Check APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -c -P 16 -v 4 health-planner-test.apk | tail -3
+          "$BT/apksigner" verify --verbose --print-certs health-planner-test.apk
+          "$BT/aapt2" dump badging health-planner-test.apk | head -20
 
       - uses: actions/upload-artifact@v4
         with:
