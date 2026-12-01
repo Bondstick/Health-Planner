@@ -7,6 +7,7 @@ import {
   markSynced,
   openHealthConnectSettings,
   readHealthConnect,
+  type ReadResult,
   setSyncOff,
   type HcStatus,
 } from "./lib/healthConnect";
@@ -22,6 +23,7 @@ export type WearablesState = {
   hc: HcStatus | null;
   syncing: boolean;
   syncMessage: string | null;
+  lastRead: ReadResult | null; // what the last sync read, for the Details list
   onConnect: () => void;
   onSync: () => void;
   // Stops syncing on this phone; optionally deletes what was saved to the account.
@@ -38,6 +40,7 @@ export function useWearables(uid: string): WearablesState {
   const [hc, setHc] = useState<HcStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [lastRead, setLastRead] = useState<ReadResult | null>(null);
   const autoSynced = useRef(false);
 
   useEffect(() => {
@@ -64,7 +67,9 @@ export function useWearables(uid: string): WearablesState {
       setSyncing(true);
       setSyncMessage(null);
       try {
-        const fresh = await readHealthConnect(uid, current);
+        const result = await readHealthConnect(uid, current);
+        setLastRead(result);
+        const fresh = result.days;
         await saveCloudWearables(uid, fresh);
         markSynced(uid, todayIso());
         setDays((list) => {
@@ -72,7 +77,7 @@ export function useWearables(uid: string): WearablesState {
           for (const d of fresh) byDate.set(d.date, d);
           return [...byDate.values()];
         });
-        setSyncMessage(fresh.length ? `Synced ${fresh.length} ${fresh.length === 1 ? "day" : "days"}.` : "Synced. No new data found in Health Connect.");
+        setSyncMessage(fresh.length ? `Synced ${fresh.length} ${fresh.length === 1 ? "day" : "days"}.` : `Synced. Health Connect had no readings since ${result.from}.`);
       } catch (err) {
         console.error("Health Connect sync failed", err);
         setSyncMessage("Couldn't sync. Check your connection and try again.");
@@ -121,6 +126,7 @@ export function useWearables(uid: string): WearablesState {
     hc,
     syncing,
     syncMessage,
+    lastRead,
     onConnect: () => {
       connectHealthConnect(uid)
         .then((s) => {
@@ -243,6 +249,12 @@ function ConnectedControls({ state, historyNote }: { state: WearablesState; hist
         <button className="btn secondary" onClick={openSettings}>Manage permissions</button>
       </div>
       {syncMessage && <p className="muted" role="status">{syncMessage}</p>}
+      {state.lastRead && state.lastRead.days.length === 0 && (
+        <p className="muted small">
+          Not seeing your data? Health Planner can only read what your watch or fitness app shares. In Health Connect, open App permissions, tap that app, and allow it to share each item.
+        </p>
+      )}
+      {state.lastRead && <ReadDetails read={state.lastRead} />}
       {historyNote && <p className="muted small">{historyNote}</p>}
       {!confirming ? (
         <button className="link danger-link" onClick={() => setConfirming(true)}>Disconnect</button>
@@ -262,5 +274,33 @@ function ConnectedControls({ state, historyNote }: { state: WearablesState; hist
         </div>
       )}
     </>
+  );
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  steps: "Steps",
+  sleep: "Sleep",
+  restingHeartRate: "Resting heart rate",
+  heartRateVariability: "HRV",
+  weight: "Weight",
+  bloodPressure: "Blood pressure",
+  bloodGlucose: "Glucose",
+};
+
+// What the last sync found for each type: helps tell "nothing there" from "not allowed".
+function ReadDetails({ read }: { read: ReadResult }) {
+  return (
+    <details className="muted small">
+      <summary>Details of the last sync</summary>
+      <p>Read from {read.from} to now.</p>
+      <ul className="habit-list">
+        {read.report.map((r) => (
+          <li key={r.type}>
+            {TYPE_LABELS[r.type] ?? r.type}:{" "}
+            {!r.allowed ? "not allowed" : r.error ? `couldn't read (${r.error})` : `${r.count} ${r.count === 1 ? "reading" : "readings"}`}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

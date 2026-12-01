@@ -2,6 +2,7 @@
 // calls are never made: isAndroidApp() is false there.
 import { Capacitor } from "@capacitor/core";
 import { Health, type HealthDataType } from "@capgo/capacitor-health";
+import { todayIso } from "./lifestyle";
 import { summarizeDays, syncStart, type RawHealthData, type WearableDay } from "./wearables";
 
 export const isAndroidApp = (): boolean => Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
@@ -65,43 +66,55 @@ export async function connectHealthConnect(uid: string): Promise<HcStatus> {
 
 export const openHealthConnectSettings = () => Health.openHealthConnectSettings();
 
-// A type that isn't allowed, or has no data, just comes back empty.
-async function safe<T>(what: string, run: () => Promise<T[]>): Promise<T[]> {
-  try {
-    return await run();
-  } catch (err) {
-    console.warn(`Health Connect: reading ${what} failed`, err);
-    return [];
-  }
-}
+// What each read returned, shown on the card under "Details" so a sync that
+// finds nothing can be told apart from one that couldn't read.
+export type ReadReport = { type: HealthDataType; allowed: boolean; count: number; error?: string };
 
 const MAX_SAMPLES = 20000;
 
-// Reads Health Connect and returns one summary per day.
-export async function readHealthConnect(uid: string, status: Extract<HcStatus, { kind: "connected" }>): Promise<WearableDay[]> {
-  const now = new Date();
-  const range = { startDate: syncStart(now, lastSyncDate(uid) || null, status.history).toISOString(), endDate: now.toISOString() };
-  const ok = (t: HealthDataType) => status.allowed.includes(t);
-  const daily = (dataType: HealthDataType, aggregation: "sum" | "average") =>
-    ok(dataType)
-      ? safe(dataType, async () => (await Health.queryAggregated({ dataType, bucket: "day", aggregation, ...range })).samples)
-      : Promise.resolve([]);
-  const samples = (dataType: HealthDataType) =>
-    ok(dataType)
-      ? safe(dataType, async () => (await Health.readSamples({ dataType, limit: MAX_SAMPLES, ascending: true, ...range })).samples)
-      : Promise.resolve([]);
+export type ReadResult = { days: WearableDay[]; report: ReadReport[]; from: string };
 
-  const [steps, restingHr, weight, sleep, hrv, bloodPressure, glucose] = await Promise.all([
-    daily("steps", "sum"),
-    daily("restingHeartRate", "average"),
-    daily("weight", "average"),
+// Reads Health Connect and returns one summary per day.
+export async function readHealthConnect(uid: string, status: Extract<HcStatus, { kind: "connected" }>): Promise<ReadResult> {
+  const now = new Date();
+  const start = syncStart(now, lastSyncDate(uid) || null, status.history);
+  const range = { startDate: start.toISOString(), endDate: now.toISOString() };
+  const report: ReadReport[] = [];
+
+  // A type that isn't allowed, or has no data, comes back empty; errors are reported, not thrown.
+  async function read<T>(type: HealthDataType, run: () => Promise<T[]>): Promise<T[]> {
+    if (!status.allowed.includes(type)) {
+      report.push({ type, allowed: false, count: 0 });
+      return [];
+    }
+    try {
+      const out = await run();
+      report.push({ type, allowed: true, count: out.length });
+      return out;
+    } catch (err) {
+      console.warn(`Health Connect: reading ${type} failed`, err);
+      report.push({ type, allowed: true, count: 0, error: err instanceof Error ? err.message : String(err) });
+      return [];
+    }
+  }
+  const samples = (dataType: HealthDataType) =>
+    read(dataType, async () => (await Health.readSamples({ dataType, limit: MAX_SAMPLES, ascending: true, ...range })).samples);
+  // Steps are totalled by Health Connect itself so two apps counting the same walk aren't added up.
+  const steps = read("steps", async () =>
+    (await Health.queryAggregated({ dataType: "steps", bucket: "day", aggregation: "sum", ...range })).samples,
+  );
+
+  const [stepBuckets, restingHr, weight, sleep, hrv, bloodPressure, glucose] = await Promise.all([
+    steps,
+    samples("restingHeartRate"),
+    samples("weight"),
     samples("sleep"),
     samples("heartRateVariability"),
     samples("bloodPressure"),
     samples("bloodGlucose"),
   ]);
-  const raw: RawHealthData = { steps, restingHr, weight, sleep, hrv, bloodPressure, glucose };
-  return summarizeDays(raw);
+  const raw: RawHealthData = { steps: stepBuckets, restingHr, weight, sleep, hrv, bloodPressure, glucose };
+  return { days: summarizeDays(raw), report, from: todayIso(start) };
 }
 
 export function markSynced(uid: string, date: string) {

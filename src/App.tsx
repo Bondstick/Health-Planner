@@ -32,8 +32,10 @@ import { chartReadings, trajectory } from "./lib/trends";
 import { chartPosition, habitChanges, habitCorrelations, habitLines, latestSnapshot, todayIso, type HabitSnapshot } from "./lib/lifestyle";
 import { LifestyleCard, type HabitsState } from "./Lifestyle";
 import type { Medication } from "./lib/medications";
+import type { WearableDay } from "./lib/wearables";
 import { MedicationsCard, type MedicationsState } from "./Medications";
 import { WearablesCard, useWearables, type WearablesState } from "./Wearables";
+import { WearableTrends } from "./WearableTrends";
 
 // Key metrics whose trend charts show habit-change markers.
 const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
@@ -204,7 +206,7 @@ export default function App({
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} habits={habits} />
+            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} habits={habits} wearableDays={wearables.days} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -295,6 +297,7 @@ function Home({
   onOpen,
   onGoAdd,
   habits,
+  wearableDays,
 }: {
   results: Result[];
   name: string;
@@ -303,6 +306,7 @@ function Home({
   onOpen: (name: string) => void;
   onGoAdd: () => void;
   habits: HabitsState;
+  wearableDays: WearableDay[];
 }) {
   const [query, setQuery] = useState("");
 
@@ -315,6 +319,7 @@ function Home({
           <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
           <button className="btn" onClick={onGoAdd}>Import a PDF</button>
         </div>
+        <WearableTrends days={wearableDays} />
         <MedicationsCard state={medications} readOnly />
         <LifestyleCard state={habits} readOnly />
       </section>
@@ -378,6 +383,8 @@ function Home({
           ))}
         </div>
       )}
+
+      <WearableTrends days={wearableDays} />
 
       <FiveYearStory results={results} />
 

@@ -110,8 +110,8 @@ export function sleepByDay(sessions: Sample[]): Map<string, number> {
 
 export type RawHealthData = {
   steps?: DayBucket[];
-  restingHr?: DayBucket[];
-  weight?: DayBucket[];
+  restingHr?: Sample[];
+  weight?: Sample[];
   sleep?: Sample[];
   hrv?: Sample[];
   bloodPressure?: Sample[];
@@ -130,8 +130,6 @@ export function summarizeDays(raw: RawHealthData): WearableDay[] {
   };
 
   for (const b of raw.steps ?? []) if (b.value > 0) put(localDay(b.startDate), "steps", round(b.value));
-  for (const b of raw.restingHr ?? []) if (b.value > 0) put(localDay(b.startDate), "restingHr", round(b.value));
-  for (const b of raw.weight ?? []) if (b.value > 0) put(localDay(b.startDate), "weightKg", round(b.value, 1));
   for (const [day, m] of sleepByDay(raw.sleep ?? [])) if (m > 0) put(day, "sleepMinutes", round(m));
   const avg = (list: Sample[] | undefined, pick: (s: Sample) => number | undefined) =>
     averageByDay(
@@ -139,6 +137,9 @@ export function summarizeDays(raw: RawHealthData): WearableDay[] {
         .map((s) => ({ day: localDay(s.startDate), value: pick(s) ?? NaN }))
         .filter((s) => Number.isFinite(s.value)),
     );
+  const positive = (s: Sample) => (s.value > 0 ? s.value : undefined);
+  for (const [day, v] of avg(raw.restingHr, positive)) put(day, "restingHr", round(v));
+  for (const [day, v] of avg(raw.weight, positive)) put(day, "weightKg", round(v, 1));
   for (const [day, v] of avg(raw.hrv, (s) => s.value)) put(day, "hrvMs", round(v));
   for (const [day, v] of avg(raw.bloodPressure, (s) => s.systolic)) put(day, "bpSystolic", round(v));
   for (const [day, v] of avg(raw.bloodPressure, (s) => s.diastolic)) put(day, "bpDiastolic", round(v));
@@ -190,4 +191,38 @@ export function syncStart(now: Date, lastSync: string | null, historyAllowed: bo
   const gapStart = back(new Date(y, m - 1, dd), 2);
   const start = new Date(Math.min(back(now, REFRESH_DAYS).getTime(), gapStart.getTime()));
   return start < max ? max : start;
+}
+
+// The items shown as trends on Home. Blood pressure is charted by its top number
+// and shown as top/bottom.
+export type WearableMetric = { field: WearableField; label: string; unit: string; show: (d: WearableDay) => string };
+
+const hm = (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`;
+export const WEARABLE_METRICS: WearableMetric[] = [
+  { field: "steps", label: "Steps", unit: "steps", show: (d) => (d.steps ?? 0).toLocaleString("en-US") },
+  { field: "sleepMinutes", label: "Sleep", unit: "", show: (d) => hm(d.sleepMinutes ?? 0) },
+  { field: "restingHr", label: "Resting heart rate", unit: "bpm", show: (d) => String(d.restingHr) },
+  { field: "hrvMs", label: "HRV", unit: "ms", show: (d) => String(d.hrvMs) },
+  { field: "weightKg", label: "Weight", unit: "kg", show: (d) => String(d.weightKg) },
+  { field: "bpSystolic", label: "Blood pressure", unit: "mmHg", show: (d) => `${d.bpSystolic}/${d.bpDiastolic ?? "–"}` },
+  { field: "glucoseMgDl", label: "Glucose", unit: "mg/dL", show: (d) => String(d.glucoseMgDl) },
+];
+
+export type SeriesPoint = { date: string; value: number };
+
+// Days that have this item, oldest first. With sinceDays, only that many days back from `today`.
+export function seriesFor(days: WearableDay[], field: WearableField, sinceDays?: number, today = todayIso()): SeriesPoint[] {
+  let from = "";
+  if (sinceDays !== undefined) {
+    const [y, m, d] = today.split("-").map(Number);
+    from = todayIso(new Date(y, m - 1, d - sinceDays + 1));
+  }
+  return days
+    .filter((d) => d[field] !== null && d.date >= from)
+    .map((d) => ({ date: d.date, value: d[field] as number }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function average(points: SeriesPoint[]): number | null {
+  return points.length ? points.reduce((s, p) => s + p.value, 0) / points.length : null;
 }

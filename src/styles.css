@@ -223,3 +223,8 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .opt-line { stroke: #2f9e6e; stroke-width: 1.5; stroke-dasharray: 2 3; }
 .epic-popup-done { max-width: 420px; margin: 80px auto; padding: 0 16px; text-align: center; }
 .epic-connected { color: #1e7a46; font-weight: 600; margin: 0; }
+
+/* Wearables on Home */
+.wearable-tile .sparkline { width: 100%; height: 28px; color: #2f80ed; margin-top: 2px; }
+.wearable-detail .wearable-chart { width: 100%; height: auto; display: block; margin-top: 8px; }
+.wearable-detail .link { padding: 0; margin-bottom: 6px; }
