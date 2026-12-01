@@ -36,16 +36,27 @@ function store(key: string, value?: string): string | null {
 
 export const lastSyncDate = (uid: string) => store(lastSyncKey(uid));
 
-export async function healthConnectStatus(): Promise<HcStatus> {
+// "Disconnect" in Health Planner: stop syncing on this phone. Health Connect has no
+// way for an app to remove its own access, so the person removes it in Health Connect.
+const offKey = (uid: string) => `health-planner-hc-off-${uid}`;
+export const isSyncOff = (uid: string) => store(offKey(uid)) === "yes";
+export function setSyncOff(uid: string, off: boolean) {
+  store(offKey(uid), off ? "yes" : "no");
+  if (off) store(lastSyncKey(uid), ""); // reconnecting reads the full history again
+}
+
+export async function healthConnectStatus(uid: string): Promise<HcStatus> {
   const a = await Health.isAvailable();
   if (!a.available) return { kind: "unavailable", reason: a.reason };
+  if (isSyncOff(uid)) return { kind: "not-connected" };
   const s = await Health.checkAuthorization({ read: READ_TYPES });
   if (!s.readAuthorized.length) return { kind: "not-connected" };
   return { kind: "connected", allowed: s.readAuthorized, history: store(HISTORY_KEY) === "yes" };
 }
 
 // Shows Health Connect's permission sheet.
-export async function connectHealthConnect(): Promise<HcStatus> {
+export async function connectHealthConnect(uid: string): Promise<HcStatus> {
+  setSyncOff(uid, false);
   const s = await Health.requestAuthorization({ read: READ_TYPES, requestHistoryAccess: true });
   store(HISTORY_KEY, s.historyAccessAuthorized ? "yes" : "no");
   if (!s.readAuthorized.length) return { kind: "not-connected" };
@@ -69,7 +80,7 @@ const MAX_SAMPLES = 20000;
 // Reads Health Connect and returns one summary per day.
 export async function readHealthConnect(uid: string, status: Extract<HcStatus, { kind: "connected" }>): Promise<WearableDay[]> {
   const now = new Date();
-  const range = { startDate: syncStart(now, lastSyncDate(uid), status.history).toISOString(), endDate: now.toISOString() };
+  const range = { startDate: syncStart(now, lastSyncDate(uid) || null, status.history).toISOString(), endDate: now.toISOString() };
   const ok = (t: HealthDataType) => status.allowed.includes(t);
   const daily = (dataType: HealthDataType, aggregation: "sum" | "average") =>
     ok(dataType)
