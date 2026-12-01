@@ -67,6 +67,7 @@ export function authorizeUrl(
 // Name of the channel the small sign-in window uses to hand back what MyChart sent.
 const CHANNEL = "epic-signin";
 const POPUP_PREFIX = "p.";
+const HANDOFF_KEY = "epic-handoff"; // the small window's answer, picked up and removed by the main page
 
 // Start the MyChart sign-in. Opens a small window when the browser allows it,
 // otherwise leaves this page for MyChart. The verifier and state wait in this
@@ -104,7 +105,13 @@ export function captureEpicCallback(): "popup" | "page" | null {
   const ret: EpicReturn = { code: q.get("code"), state: q.get("state"), error: q.get("error"), errorText: q.get("error_description") };
   window.history.replaceState(null, "", "/");
   if (ret.state?.startsWith(POPUP_PREFIX)) {
-    // Two routes back, because some sites cut the link to the window that opened them.
+    // Three routes back. Epic's pages cut the link to the window that opened
+    // them (and make it look closed), so the opener link alone isn't enough.
+    try {
+      localStorage.setItem(HANDOFF_KEY, JSON.stringify(ret));
+    } catch {
+      // Storage blocked: the routes below may still work.
+    }
     try {
       if (window.opener && window.opener.location.origin === window.location.origin) {
         window.opener.postMessage({ type: CHANNEL, ret }, window.location.origin);
@@ -119,7 +126,7 @@ export function captureEpicCallback(): "popup" | "page" | null {
     } catch {
       // Old browser: the message above is the only route.
     }
-    setTimeout(() => window.close(), 300);
+    setTimeout(() => window.close(), 800);
     return "popup";
   }
   sessionStorage.setItem(RETURN_KEY, JSON.stringify(ret));
@@ -129,16 +136,36 @@ export function captureEpicCallback(): "popup" | "page" | null {
 // The main page waits here for the small window. Returns a function that stops listening.
 export function onEpicPopupReturn(handle: () => void): () => void {
   let done = false;
-  const take = (ret: EpicReturn) => {
-    if (done) return;
+  const take = (ret: EpicReturn | null) => {
+    if (done || !ret || !ret.state?.startsWith(POPUP_PREFIX)) return;
     done = true;
+    try {
+      localStorage.removeItem(HANDOFF_KEY);
+    } catch {
+      // Nothing to tidy.
+    }
     sessionStorage.setItem(RETURN_KEY, JSON.stringify(ret));
+    stop();
     handle();
+  };
+  const readHandoff = () => {
+    try {
+      const raw = localStorage.getItem(HANDOFF_KEY);
+      if (raw) take(JSON.parse(raw));
+    } catch {
+      // Unreadable: wait for another route.
+    }
   };
   const onMessage = (e: MessageEvent) => {
     if (e.origin === window.location.origin && e.data?.type === CHANNEL) take(e.data.ret);
   };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === HANDOFF_KEY) readHandoff();
+  };
   window.addEventListener("message", onMessage);
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("focus", readHandoff);
+  const timer = window.setInterval(readHandoff, 1000);
   let ch: BroadcastChannel | null = null;
   try {
     ch = new BroadcastChannel(CHANNEL);
@@ -146,9 +173,22 @@ export function onEpicPopupReturn(handle: () => void): () => void {
   } catch {
     ch = null;
   }
-  return () => {
+  function stop() {
     window.removeEventListener("message", onMessage);
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("focus", readHandoff);
+    window.clearInterval(timer);
     ch?.close();
+  }
+  // Clear any answer left over from an earlier try.
+  try {
+    localStorage.removeItem(HANDOFF_KEY);
+  } catch {
+    // Storage blocked.
+  }
+  return () => {
+    done = true;
+    stop();
   };
 }
 

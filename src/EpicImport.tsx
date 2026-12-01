@@ -122,21 +122,15 @@ export function EpicImport({
         stopWaiting.current?.();
         void finish();
       });
-      // If the small window is closed before signing in, go back to the button.
-      const timer = window.setInterval(() => {
-        if (popup.closed) {
-          window.setTimeout(() => {
-            if (!hasEpicReturn() && !started.current) {
-              stopWaiting.current?.();
-              setState((s) => (s.step === "working" ? { step: "idle" } : s));
-            }
-          }, 1500);
-          window.clearInterval(timer);
-        }
-      }, 500);
+      // A window that went through Epic's pages can look closed even while it's
+      // open, so don't guess: wait (with a Cancel button), and give up after 10 minutes.
+      const timeout = window.setTimeout(() => {
+        stopWaiting.current?.();
+        setState({ step: "error", message: "No answer came back from the MyChart window. Please try again." });
+      }, 10 * 60 * 1000);
       stopWaiting.current = () => {
         stop();
-        window.clearInterval(timer);
+        window.clearTimeout(timeout);
         stopWaiting.current = null;
       };
     } catch (e) {
@@ -192,7 +186,22 @@ export function EpicImport({
           {state.step === "error" && <p className="muted">{state.message}</p>}
         </>
       )}
-      {state.step === "working" && <p className="muted">{state.what}</p>}
+      {state.step === "working" && (
+        <>
+          <p className="muted">{state.what}</p>
+          {stopWaiting.current && (
+            <button
+              className="btn secondary"
+              onClick={() => {
+                stopWaiting.current?.();
+                setState({ step: "idle" });
+              }}
+            >
+              Cancel
+            </button>
+          )}
+        </>
+      )}
       {review && (
         <>
           <h3>Lab results</h3>
