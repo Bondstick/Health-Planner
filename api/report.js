@@ -6,6 +6,8 @@
 // mode "pdf" is the fallback for PDFs the app can't read on the device: the text is longer,
 // it may hold several dates, and it never asks questions (the review screen fills any gaps).
 
+import { requireUser, takeAiCall } from "./_lib/guard.js";
+
 const MAX_TEXT = 8000;
 const MAX_PDF_TEXT = 20000;
 const KNOWN_UNITS = { HbA1c: "%", "LDL cholesterol": "mg/dL", ALT: "U/L", "Vitamin D": "ng/mL" };
@@ -15,6 +17,9 @@ export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Use POST" });
   }
+
+  const user = await requireUser(req, res);
+  if (!user) return;
 
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
@@ -64,6 +69,8 @@ export default async function handler(req, res) {
   ].join("\n");
 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  if (!(await takeAiCall(user, res))) return;
+
   let upstream;
   try {
     upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

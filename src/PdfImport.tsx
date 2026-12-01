@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { aiFetch } from "./lib/aiFetch";
 import { ImportReview } from "./ImportReview";
 import { readPdfFile } from "./lib/pdfBrowser";
 import { parseResultTrends } from "./lib/resultTrends";
@@ -57,11 +58,7 @@ export function PdfImport({
   async function sendToAi(text: string) {
     setState({ step: "reading", what: "Reading the report with AI…" });
     try {
-      const res = await fetch("/api/report", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.slice(0, MAX_PDF_TEXT), answers: [], mode: "pdf" }),
-      });
+      const res = await aiFetch("/api/report", { text: text.slice(0, MAX_PDF_TEXT), answers: [], mode: "pdf" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not read the report");
       const raw: RawRow[] = (data.rows ?? []).map((r: RawRow & { reportDate: string | null }) => ({

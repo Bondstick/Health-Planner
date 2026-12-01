@@ -1,4 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Sign-in and the daily limit are tested in guard.test.ts; here every caller is signed in.
+vi.mock("../api/_lib/guard.js", () => ({
+  requireUser: async () => ({ uid: "u1", token: "t" }),
+  takeAiCall: async () => true,
+}));
 // @ts-expect-error plain JS serverless function
 import handler, { buildExplainPrompt, cleanMarkerName, cleanUnit, parseExplanation } from "../api/explain.js";
 import { explainCacheKey, parseExplanation as parseClient } from "../src/lib/explain";
