@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/terms", "destination": "/terms.html" },
+    { "source": "/epic/callback", "destination": "/index.html" }
+  ]
+}
