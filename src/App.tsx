@@ -996,9 +996,9 @@ function AddResults({
     <section>
       <PageHero title={ADD_PAGE} sub="Bring in your labs and keep your details current." />
       <p className="data-group">Add results</p>
-      <div className="data-list">{addRows.map((r) => <DataRow key={r.id} {...r} onOpen={() => setOpen(r.id)} />)}</div>
+      <div className="data-list">{addRows.map((r) => <DataRow key={r.id} {...r} picked={open === r.id} onOpen={() => setOpen(r.id)} />)}</div>
       <p className="data-group">Your details</p>
-      <div className="data-list">{detailRows.map((r) => <DataRow key={r.id} {...r} onOpen={() => setOpen(r.id)} />)}</div>
+      <div className="data-list">{detailRows.map((r) => <DataRow key={r.id} {...r} picked={open === r.id} onOpen={() => setOpen(r.id)} />)}</div>
 
       {open && (
         <DataSheetView title={SHEET_TITLES[open]} onClose={() => setOpen(null)}>
@@ -1018,9 +1018,9 @@ function AddResults({
 
 type DataRowProps = { id: DataSheet; icon: DataIconName; tone: string; title: string; sub: string; ai?: boolean; status?: string };
 
-function DataRow({ icon, tone, title, sub, ai, status, onOpen }: DataRowProps & { onOpen: () => void }) {
+function DataRow({ icon, tone, title, sub, ai, status, picked, onOpen }: DataRowProps & { picked?: boolean; onOpen: () => void }) {
   return (
-    <button className="data-row" onClick={onOpen}>
+    <button className={`data-row${picked ? " picked" : ""}`} aria-current={picked || undefined} onClick={onOpen}>
       <span className={`data-ico ${tone}`}><DataIcon name={icon} /></span>
       <span className="data-text">
         <b>{title}{ai && <span className="data-ai">AI</span>}</b>
@@ -1044,7 +1044,7 @@ function DataSheetView({ title, onClose, children }: { title: string; onClose: (
     };
   }, [onClose]);
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop data-backdrop" onClick={onClose}>
       <div className="sheet data-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="coach-grab" aria-hidden="true" />
         <div className="sheet-head">
