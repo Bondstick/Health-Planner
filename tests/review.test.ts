@@ -53,3 +53,15 @@ describe("wording", () => {
     expect(friendlyDate("not a date", today)).toBe("not a date");
   });
 });
+
+import { trendQuality } from "../src/lib/analysis";
+describe("good or bad trend", () => {
+  const r2 = (v: number, low: number | null, high: number | null) => ({ markerName: "X", reportDate: `202${v % 9}-01-01`, value: v, unit: "x", clinicName: "C", referenceLow: low, referenceHigh: high, flag: "" });
+  it("calls a fall toward the middle improving and a rise past the top worsening", () => {
+    expect(trendQuality([{ ...r2(162, 0, 99), reportDate: "2022-01-01" }, { ...r2(94, 0, 99), reportDate: "2026-01-01" }])).toBe("improving");
+    expect(trendQuality([{ ...r2(24, 0, 44), reportDate: "2022-01-01" }, { ...r2(47, 0, 44), reportDate: "2026-01-01" }])).toBe("worsening");
+    expect(trendQuality([{ ...r2(18, 30, 100), reportDate: "2022-01-01" }, { ...r2(42, 30, 100), reportDate: "2026-01-01" }])).toBe("improving");
+    expect(trendQuality([{ ...r2(41, 39, null), reportDate: "2022-01-01" }, { ...r2(52, 39, null), reportDate: "2026-01-01" }])).toBe("improving");
+    expect(trendQuality([{ ...r2(5, null, null), reportDate: "2022-01-01" }, { ...r2(6, null, null), reportDate: "2026-01-01" }])).toBe("unknown");
+  });
+});

@@ -76,6 +76,22 @@ export function movingAwayFromLimit(history: Result[]): boolean {
   return edge === "upper" ? last.value < prev.value : last.value > prev.value;
 }
 
+// Is the change since the first result healthy? "improving" when the value moved
+// away from its nearest limit (or back toward the middle of the range), "worsening"
+// when it moved toward or past it. Without a range we can't tell, so "unknown".
+export type TrendQuality = "improving" | "worsening" | "stable" | "unknown";
+
+export function trendQuality(history: Result[]): TrendQuality {
+  if (history.length < 2) return "unknown";
+  const first = history[0];
+  const last = history[history.length - 1];
+  if (last.value === first.value) return "stable";
+  if (last.referenceLow === null && last.referenceHigh === null) return "unknown";
+  const edge = nearestEdge(last);
+  const rising = last.value > first.value;
+  return (edge === "upper") === rising ? "worsening" : "improving";
+}
+
 // Watch list: 3+ results moving the same way, latest near or past a limit, and
 // heading TOWARD that limit. A marker that is improving (for example LDL falling
 // back under its upper limit) is never on the watch list.

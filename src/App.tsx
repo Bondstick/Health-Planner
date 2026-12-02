@@ -32,6 +32,7 @@ import {
   resultStatus,
   trendArrow,
   visitPrepItems,
+  trendQuality,
 } from "./lib/analysis";
 import { answer, DISCLAIMER } from "./lib/chat";
 import { chartReadings, trajectory } from "./lib/trends";
@@ -43,15 +44,16 @@ import { MedicationsCard, type MedicationsState } from "./Medications";
 import { WearablesCard, useWearables, type WearablesState } from "./Wearables";
 import { WearableTrends } from "./WearableTrends";
 import { VisitVitalsCard, VitalsCard, type VitalsState } from "./Vitals";
-import { bpQuestions, hasVitals, mergeVitals, vitalLines, vitalsSummary, type VitalReading, type VitalsSummary } from "./lib/vitals";
+import { bpQuestions, hasVitals, kgToLb, mergeVitals, vitalLines, vitalsSummary, type VitalReading, type VitalsSummary } from "./lib/vitals";
 
 // Key metrics whose trend charts show habit-change markers.
 const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
 import { PdfImport } from "./PdfImport";
+import { NavIcon, type NavIconName } from "./NavIcon";
 import { Chart } from "./Chart";
 import { scrubText } from "./lib/scrub";
 import { ImportReview } from "./ImportReview";
-import { EpicImport } from "./EpicImport";
+import { EpicImport, readConnectedAt } from "./EpicImport";
 import { MarkerExplain } from "./MarkerExplain";
 import { hasEpicReturn } from "./lib/epic";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
@@ -267,7 +269,9 @@ export default function App({
     <div className="app home-dark">
       <header className="top">
         <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }} aria-label="Home"><Logo light /></button>
-        {profile.name.trim() && <span className="profile-pill">{profile.name.trim()}</span>}
+        <button className="avatar" onClick={() => go("settings")} aria-label="Settings and profile" title={profile.name.trim() || "Settings"}>
+          {initials(profile.name)}
+        </button>
       </header>
 
       <main className="content">
@@ -297,6 +301,7 @@ export default function App({
             wearables={wearables}
             vitals={vitals}
             weightChangeKg={vitalSummary.weight?.changeKg ?? null}
+            vitalSummary={vitalSummary}
             pickPdf={pickPdf}
             onSave={(rows) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
@@ -352,11 +357,11 @@ export default function App({
       )}
 
       <nav className="bottom-nav" aria-label="Main">
-        <NavButton label="Home" active={tab === "home"} onClick={() => { go("home"); setOpenMarker(null); }} />
-        <NavButton label={ADD_PAGE} active={tab === "add"} onClick={() => go("add")} />
-        <NavButton label="Visit prep" active={tab === "visit"} onClick={() => go("visit")} />
-        <NavButton label="Ask" active={tab === "ask"} onClick={() => go("ask")} />
-        <NavButton label="Settings" active={tab === "settings"} onClick={() => go("settings")} />
+        <NavButton label="Home" icon="home" active={tab === "home"} onClick={() => { go("home"); setOpenMarker(null); }} />
+        <NavButton label={ADD_PAGE} icon="data" active={tab === "add"} onClick={() => go("add")} />
+        <NavButton label="Visit prep" icon="visit" active={tab === "visit"} onClick={() => go("visit")} />
+        <NavButton label="Ask" icon="ask" active={tab === "ask"} onClick={() => go("ask")} />
+        <NavButton label="Settings" icon="settings" active={tab === "settings"} onClick={() => go("settings")} />
       </nav>
     </div>
   );
@@ -389,17 +394,40 @@ function WatchStrip({ flags, onOpen }: { flags: { markerName: string; reason: st
   );
 }
 
-function NavButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+function NavButton({ label, icon, active, onClick }: { label: string; icon: NavIconName; active: boolean; onClick: () => void }) {
   return (
-    <button className={active ? "nav-btn active" : "nav-btn"} onClick={onClick}>
-      {label}
+    <button className={active ? "nav-btn active" : "nav-btn"} onClick={onClick} aria-current={active ? "page" : undefined}>
+      <span className="nav-pill"><NavIcon name={icon} /></span>
+      <span className="nav-label">{label}</span>
     </button>
   );
+}
+
+// "Alex Sample" -> "AS"; one name -> its first letter.
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0][0] ?? "";
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "";
+  return (first + last).toUpperCase();
 }
 
 function greeting(): string {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+// Short status for the marker header: the lab's own flag ("High") when it printed one.
+function statusWord(r: Result, s: string): string {
+  if (r.flag) return r.flag;
+  return s === "Near edge" ? "Near the limit" : s;
+}
+
+function normalText(r: Result, history: Result[]): string {
+  const f = (v: number | null) => (v === null ? null : formatValue(v, history));
+  const lo = f(r.referenceLow), hi = f(r.referenceHigh);
+  const t = lo !== null && hi !== null ? `${lo}–${hi}` : hi !== null ? `≤${hi}` : lo !== null ? `≥${lo}` : "";
+  return t ? `Normal ${t}` : "";
 }
 
 function badgeClass(s: string) {
@@ -486,6 +514,8 @@ function Home({
         )}
       </div>
 
+      <div className="home-cols">
+      <div className="home-main">
       <input
         className="search"
         placeholder="Search your markers"
@@ -517,21 +547,37 @@ function Home({
                   {formatValue(last.value, h)} <small>{last.unit}</small>
                 </span>
                 <Sparkline points={h} tone={badgeClass(s)} />
-                <span className="metric-trend">
-                  {dir === "Stable" ? "→ Stable" : `${dir === "Rising" ? "↑" : "↓"} ${dir} since ${first.reportDate.slice(0, 4)}`}
-                </span>
+                {(() => {
+                  const q = trendQuality(h);
+                  const arrow = dir === "Rising" ? "↑" : "↓";
+                  if (q === "improving" || q === "worsening")
+                    return (
+                      <span className={`trend-chip ${q}`} title={`${dir} since ${first.reportDate.slice(0, 4)}`}>
+                        {arrow} {q === "improving" ? "Improving" : "Worsening"}
+                      </span>
+                    );
+                  return (
+                    <span className="metric-trend">
+                      {dir === "Stable" ? "→ Stable" : `${arrow} ${dir} since ${first.reportDate.slice(0, 4)}`}
+                    </span>
+                  );
+                })()}
               </span>
             </button>
           );
         })}
       </div>
 
+      </div>
+      <aside className="home-side">
       <WearableTrends days={wearableDays} heightCm={heightCm} hasTyped={hasTyped} />
 
       <FiveYearStory results={results} />
 
       <MedicationsCard state={medications} readOnly />
       <LifestyleCard state={habits} readOnly />
+      </aside>
+      </div>
 
       <p className="note">Optimal ranges are general guides, not from your lab.</p>
     </section>
@@ -658,13 +704,15 @@ function MarkerDetail({
   return (
     <section>
       <div className="page-hero marker-hero">
-        <div className="marker-hero-top">
-          <button className="hero-back" onClick={onBack}>‹ Home</button>
-          <span className={`hero-pill ${badgeClass(s)}`}>{s}</span>
+        <button className="hero-back" onClick={onBack}>‹ Home</button>
+        <div className="marker-line">
+          <h1 className="marker-name">{m.name}</h1>
+          <p className="marker-value">{formatValue(last.value, history)} <small>{last.unit}</small></p>
+          <span className={`marker-status ${badgeClass(s)}`}>{statusWord(last, s)}</span>
         </div>
-        <p className="home-hi">{m.name}</p>
-        <p className="marker-value">{formatValue(last.value, history)} <small>{last.unit}</small></p>
-        <p className="page-sub">{formatDay(last.reportDate)}{last.clinicName ? ` · ${last.clinicName}` : ""}</p>
+        <p className="page-sub">
+          {[formatDay(last.reportDate), last.clinicName, normalText(last, history)].filter(Boolean).join(" · ")}
+        </p>
         <div className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? "tab active" : "tab"} onClick={() => setView(t.id)}>
@@ -675,6 +723,7 @@ function MarkerDetail({
       </div>
 
       {view === "graph" && (
+        <div className="marker-cols">
         <div className="chart-wrap">
           <p className="chart-sub">
             {chartHistory.length} {chartHistory.length === 1 ? "reading" : "readings"}
@@ -682,16 +731,14 @@ function MarkerDetail({
           </p>
           <Chart history={chartHistory} changes={changes} optLow={m.optimalLow ?? null} optHigh={m.optimalHigh ?? null} unit={last.unit} />
         </div>
-      )}
-
-      {view === "graph" && (() => {
+        {(() => {
         const traj = trajectory(history, m);
         const changeFacts = changes.map((c) => `Habit change: ${c.label}`);
         // Correlations use every result, not only the charted ones, and only key metrics.
         const keyMetric = HABIT_MARKER_METRICS.has(m.name);
         const links = keyMetric ? habitCorrelations(history, m.name, last.unit, habitSnapshots) : [];
         return (
-          <>
+          <div className="marker-side">
           <div className="trend-card ai-card">
             <h2>AI Information: {m.name}</h2>
             <MarkerExplain key={m.name} name={m.name} unit={last.unit} />
@@ -725,9 +772,11 @@ function MarkerDetail({
               <li><strong>What to try:</strong> <Actionable key={m.name} m={m} points={chartHistory.slice(-20)} facts={[traj, ...changeFacts, ...links].filter((f): f is string => Boolean(f))} /></li>
             </ul>
           </div>
-          </>
+          </div>
         );
       })()}
+        </div>
+      )}
 
       {view === "table" && (
         <div className="card">
@@ -860,6 +909,21 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
   );
 }
 
+type DataSheet = "mychart" | "pdf" | "text" | "hand" | "vitals" | "meds" | "habits" | "phone";
+
+const SHEET_TITLES: Record<DataSheet, string> = {
+  mychart: "Connect MyChart",
+  pdf: "Import a lab report PDF",
+  text: "Paste report text",
+  hand: "Enter results by hand",
+  vitals: "Vitals",
+  meds: "Medications",
+  habits: "Current habits",
+  phone: "Phone health data",
+};
+
+// My Data: one short list. Each row shows what's saved and opens its form in a sheet.
+// All editing still happens here.
 function AddResults({
   uid,
   existing,
@@ -868,6 +932,7 @@ function AddResults({
   habits,
   wearables,
   vitals,
+  vitalSummary,
   weightChangeKg,
   onSave,
   pickPdf = false,
@@ -880,9 +945,128 @@ function AddResults({
   habits: HabitsState;
   wearables: WearablesState;
   vitals: VitalsState;
+  vitalSummary: VitalsSummary;
   weightChangeKg: number | null;
   onSave: (rows: Result[]) => void;
 }) {
+  // Coming back from MyChart, or Home's "Import a PDF", opens that sheet straight away.
+  const [open, setOpen] = useState<DataSheet | null>(() => (hasEpicReturn() ? "mychart" : pickPdf ? "pdf" : null));
+  const save = (rows: Result[]) => {
+    setOpen(null);
+    onSave(rows);
+  };
+
+  const connectedAt = readConnectedAt(uid);
+  const meds = medications.meds;
+  const lastHabit = latestSnapshot(habits.snapshots);
+  const vitalBits = [
+    vitalSummary.bp && `BP ${vitalSummary.bp.systolic}/${vitalSummary.bp.diastolic}`,
+    vitalSummary.weight && `${kgToLb(vitalSummary.weight.kg).toFixed(0)} lb`,
+    vitalSummary.bmi !== null && `BMI ${vitalSummary.bmi}`,
+    vitalSummary.rhr && `HR ${vitalSummary.rhr.bpm}`,
+  ].filter(Boolean) as string[];
+
+  const addRows: DataRowProps[] = [
+    { id: "mychart", icon: "link", tone: "g", title: "Connect MyChart", sub: "Labs and meds from your hospital", status: connectedAt ? "Connected" : undefined },
+    { id: "pdf", icon: "pdf", tone: "", title: "Import a PDF", sub: "Clinic \"Result Trends\" or Labcorp" },
+    { id: "text", icon: "text", tone: "p", title: "Paste report text", ai: true, sub: "For any other lab report" },
+    { id: "hand", icon: "pen", tone: "", title: "Enter results by hand", sub: "Date, clinic and value" },
+  ];
+  const detailRows: DataRowProps[] = [
+    { id: "vitals", icon: "heart", tone: "o", title: "Vitals", sub: vitalBits.length ? vitalBits.join(" · ") : "Blood pressure, weight, heart rate" },
+    {
+      id: "meds", icon: "pill", tone: "", title: "Medications",
+      sub: medications.status === "loading" ? "Loading…" : meds.length === 0 ? "None added yet" : meds.length === 1 ? `${meds[0].name}${meds[0].dose ? ` ${meds[0].dose}` : ""}` : `${meds.length} medications`,
+    },
+    { id: "habits", icon: "leaf", tone: "g", title: "Current habits", sub: lastHabit ? `Updated ${friendlyDate(lastHabit.date)}` : "Exercise, sleep, smoking, alcohol, diet" },
+    {
+      id: "phone", icon: "phone", tone: "", title: wearables.native ? "Apple Health / Health Connect" : "Phone health data",
+      sub: wearables.days.length ? `${wearables.days.length} days saved` : wearables.native ? "Steps, sleep, heart rate and more" : "From the nofr phone app",
+    },
+  ];
+
+  return (
+    <section>
+      <PageHero title={ADD_PAGE} sub="Bring in your labs and keep your details current." />
+      <p className="data-group">Add results</p>
+      <div className="data-list">{addRows.map((r) => <DataRow key={r.id} {...r} onOpen={() => setOpen(r.id)} />)}</div>
+      <p className="data-group">Your details</p>
+      <div className="data-list">{detailRows.map((r) => <DataRow key={r.id} {...r} onOpen={() => setOpen(r.id)} />)}</div>
+
+      {open && (
+        <DataSheetView title={SHEET_TITLES[open]} onClose={() => setOpen(null)}>
+          {open === "mychart" && <EpicImport uid={uid} existing={existing} medications={medications} onSave={save} />}
+          {open === "pdf" && <PdfImport existing={existing} onSave={save} personName={personName} autoPick={pickPdf} />}
+          {open === "text" && <ReportImport existing={existing} onSave={save} personName={personName} />}
+          {open === "hand" && <HandEntry onSave={save} />}
+          {open === "vitals" && <VitalsCard state={vitals} days={wearables.days} weightChangeKg={weightChangeKg} />}
+          {open === "meds" && <MedicationsCard state={medications} />}
+          {open === "habits" && <LifestyleCard state={habits} />}
+          {open === "phone" && <WearablesCard state={wearables} />}
+        </DataSheetView>
+      )}
+    </section>
+  );
+}
+
+type DataRowProps = { id: DataSheet; icon: DataIconName; tone: string; title: string; sub: string; ai?: boolean; status?: string };
+
+function DataRow({ icon, tone, title, sub, ai, status, onOpen }: DataRowProps & { onOpen: () => void }) {
+  return (
+    <button className="data-row" onClick={onOpen}>
+      <span className={`data-ico ${tone}`}><DataIcon name={icon} /></span>
+      <span className="data-text">
+        <b>{title}{ai && <span className="data-ai">AI</span>}</b>
+        <span>{sub}</span>
+      </span>
+      {status ? <span className="data-status">{status}</span> : <span className="data-chev" aria-hidden="true">›</span>}
+    </button>
+  );
+}
+
+function DataSheetView({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    document.body.classList.add("sheet-open");
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.classList.remove("sheet-open");
+    };
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet data-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="coach-grab" aria-hidden="true" />
+        <div className="sheet-head">
+          <h2>{title}</h2>
+          <button ref={closeRef} type="button" className="coach-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+type DataIconName = "link" | "pdf" | "text" | "pen" | "heart" | "pill" | "leaf" | "phone";
+const DATA_ICONS: Record<DataIconName, JSX.Element> = {
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  pdf: <><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h4" /></>,
+  text: <path d="M5 5h14M5 10h14M5 15h9M5 20h6" />,
+  pen: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13 7l4 4" /></>,
+  heart: <><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M8 12h2l1.5-2 2 4 1.5-2h2" /></>,
+  pill: <><rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12.5)" /><path d="M9.5 8.5l5 7" /></>,
+  leaf: <><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z" /><path d="M5 19l7-7" /></>,
+  phone: <><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M11 18h2" /></>,
+};
+function DataIcon({ name }: { name: DataIconName }) {
+  return <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">{DATA_ICONS[name]}</svg>;
+}
+
+// Typing results in: date, clinic, and one or more of the key markers.
+function HandEntry({ onSave }: { onSave: (rows: Result[]) => void }) {
   const [reportDate, setReportDate] = useState("");
   const [clinicName, setClinicName] = useState("");
   const [rows, setRows] = useState<{ markerName: string; value: string }[]>([
@@ -916,54 +1100,41 @@ function AddResults({
   }
 
   return (
-    <section>
-      <PageHero title={ADD_PAGE} sub="Bring in your labs and keep your details current." />
-      {/* In the phone app, the health connection comes first; on the website it sits with habits. */}
-      {wearables.native && <WearablesCard state={wearables} />}
-      <EpicImport uid={uid} existing={existing} medications={medications} onSave={onSave} />
-      <PdfImport existing={existing} onSave={onSave} personName={personName} autoPick={pickPdf} />
-      <ReportImport existing={existing} onSave={onSave} personName={personName} />
-      <div className="card">
-        <h2>Enter results by hand</h2>
-        <label>Report date
-          <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
-        </label>
-        <label>Clinic or lab
-          <input value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="e.g. Maple Ridge Clinic" />
-        </label>
+    <div className="card">
+      <label>Report date
+        <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+      </label>
+      <label>Clinic or lab
+        <input value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="e.g. Maple Ridge Clinic" />
+      </label>
 
-        {rows.map((r, i) => (
-          <div className="row" key={i}>
-            <select
-              value={r.markerName}
-              onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, markerName: e.target.value } : x)))}
-            >
-              {MARKERS.map((m) => <option key={m.name}>{m.name}</option>)}
-            </select>
-            <input
-              inputMode="decimal"
-              placeholder="value"
-              value={r.value}
-              onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
-            />
-          </div>
-        ))}
-
-        <div className="row">
-          <button className="btn secondary" onClick={() => setRows([...rows, { markerName: MARKERS[0].name, value: "" }])}>
-            Add another marker
-          </button>
-          <button className="btn" disabled={!valid} onClick={save}>Save report</button>
+      {rows.map((r, i) => (
+        <div className="row" key={i}>
+          <select
+            value={r.markerName}
+            onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, markerName: e.target.value } : x)))}
+          >
+            {MARKERS.map((m) => <option key={m.name}>{m.name}</option>)}
+          </select>
+          <input
+            inputMode="decimal"
+            placeholder="value"
+            value={r.value}
+            onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
+          />
         </div>
-        {!valid && (
-          <p className="note">To save, add {missing.join(", ")}.</p>
-        )}
+      ))}
+
+      <div className="row">
+        <button className="btn secondary" onClick={() => setRows([...rows, { markerName: MARKERS[0].name, value: "" }])}>
+          Add another marker
+        </button>
+        <button className="btn" disabled={!valid} onClick={save}>Save report</button>
       </div>
-      <VitalsCard state={vitals} days={wearables.days} weightChangeKg={weightChangeKg} />
-      <MedicationsCard state={medications} />
-      <LifestyleCard state={habits} />
-      {!wearables.native && <WearablesCard state={wearables} />}
-    </section>
+      {!valid && (
+        <p className="note">To save, add {missing.join(", ")}.</p>
+      )}
+    </div>
   );
 }
 

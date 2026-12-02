@@ -288,7 +288,7 @@ export function EpicImport({
 // When the last MyChart import worked. Only the time is kept on this device, never the sign-in.
 const CONNECTED_KEY = "epic-last-connected:";
 
-function readConnectedAt(uid: string): string | null {
+export function readConnectedAt(uid: string): string | null {
   try {
     return localStorage.getItem(CONNECTED_KEY + uid);
   } catch {
@@ -296,7 +296,7 @@ function readConnectedAt(uid: string): string | null {
   }
 }
 
-function whenText(iso: string): string {
+export function whenText(iso: string): string {
   const d = new Date(iso);
   const mins = Math.round((Date.now() - d.getTime()) / 60000);
   if (mins < 1) return "just now";

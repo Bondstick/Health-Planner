@@ -44,13 +44,22 @@ export function CoachButton({
   onVisitPrep: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Full "Coach me" at the top of Home; a small round button once you scroll,
+  // so it covers as little of the cards as possible.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 120);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   if (results.length === 0) return null;
   return (
     <>
       <div className="coach-fab-dock">
-        <button className="coach-fab" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <button className={compact ? "coach-fab compact" : "coach-fab"} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Coach me">
           <Spark size={18} />
-          Coach me
+          <span className="coach-fab-label">Coach me</span>
         </button>
       </div>
       {open && (
@@ -221,7 +230,7 @@ function CoachSheet({
         ) : !brief ? (
           <div className="coach-error">
             <h2 id="coach-title">Your coach brief</h2>
-            <p className="muted">Couldn't write a brief right now. {err}</p>
+            <p className="muted">{err}</p>
             <button className="btn" onClick={generate}>Try again</button>
           </div>
         ) : (

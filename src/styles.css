@@ -581,3 +581,145 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 
 /* Toast sits above the Coach me button on Home */
 .app:has(.coach-fab-dock) .notice { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 138px); }
+
+/* Home cards: say whether the change is healthy */
+.trend-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.trend-chip.improving { background: #e3f7ee; color: #167a52; }
+.trend-chip.worsening { background: #fdeee8; color: #b3400e; }
+
+/* Marker header: name, value and status on one line */
+.marker-hero .hero-back { margin-top: 2px; }
+.marker-line { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.marker-name { margin: 0; font-size: 20px; font-weight: 700; color: #fff; letter-spacing: -.2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marker-line .marker-value { font-size: 28px; margin: 0; white-space: nowrap; }
+.marker-line .marker-value small { font-size: 14px; }
+.marker-status { margin-left: auto; align-self: center; flex: none; font-size: 12.5px; font-weight: 700; padding: 4px 11px; border-radius: 999px; }
+.marker-status.out { background: #ff8a6b; color: #3d0f02; }
+.marker-status.watch { background: #f2c96d; color: #3d2a05; }
+.marker-status.ok { background: #36c28a; color: #06281a; }
+
+/* Initials circle in the header: opens Settings */
+.avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #36c28a, #1d5fb8); box-shadow: 0 0 0 2px rgba(255,255,255,.25); display: inline-flex; align-items: center; justify-content: center; }
+.avatar:focus-visible { outline: 3px solid #36c28a; outline-offset: 2px; }
+
+/* Tab bar: icon over label, soft pill behind the active icon */
+.bottom-nav .nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 2px 7px; min-height: 60px; font-size: 11.5px; font-weight: 600; color: #6b7785; }
+.bottom-nav .nav-btn.active { color: #1d5fb8; font-weight: 700; }
+.nav-pill { display: inline-flex; align-items: center; justify-content: center; padding: 3px 14px; border-radius: 12px; transition: background .15s; }
+.nav-btn.active .nav-pill { background: #e3eefc; }
+.nav-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nav-label { white-space: nowrap; }
+
+/* Coach me: shrinks to a circle while scrolling; sits above the taller tab bar */
+.coach-fab-dock { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 82px); }
+.coach-fab { transition: width .2s ease, padding .2s ease; overflow: hidden; }
+.coach-fab-label { white-space: nowrap; }
+.coach-fab.compact { width: 52px; padding: 0; justify-content: center; gap: 0; }
+.coach-fab.compact .coach-fab-label { display: none; }
+.app:has(.coach-fab-dock) .notice { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 146px); }
+.notice { bottom: 84px; }
+@media (prefers-reduced-motion: reduce) { .coach-fab { transition: none; } }
+
+/* My Data: short list of rows; each opens its form in a sheet */
+.data-group { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #6b7785; margin: 18px 4px 6px; }
+.data-group:first-of-type { margin-top: 4px; }
+.data-list { background: #fff; border: 1px solid #e6ebf1; border-radius: 20px; box-shadow: 0 8px 24px -18px rgba(15,37,64,.35); overflow: hidden; }
+.data-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; border: 0; border-bottom: 1px solid #eef1f5; background: none; font: inherit; text-align: left; color: #16324f; cursor: pointer; min-height: 64px; }
+.data-row:last-child { border-bottom: 0; }
+.data-row:active { background: #f6f8fb; }
+.data-row:focus-visible { outline: 3px solid #1d5fb8; outline-offset: -3px; }
+.data-ico { flex: none; width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: #e6f0fc; color: #1d5fb8; }
+.data-ico.g { background: #e3f7ee; color: #167a52; }
+.data-ico.p { background: #efeafe; color: #6d4fd8; }
+.data-ico.o { background: #fff2df; color: #a86f05; }
+.data-text { flex: 1; min-width: 0; }
+.data-text b { display: block; font-size: 15px; font-weight: 700; }
+.data-text > span { display: block; font-size: 12.5px; color: #6b7785; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.data-ai { font-size: 10.5px; font-weight: 800; color: #6d4fd8; background: #efeafe; padding: 2px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 2px; }
+.data-chev { flex: none; color: #a7b3c1; font-size: 22px; line-height: 1; }
+.data-status { flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #e3f7ee; color: #167a52; }
+.data-sheet { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+.data-sheet .card { margin: 0; padding: 0; border: 0; box-shadow: none; background: none; }
+.data-sheet .card > h2:first-of-type { display: none; }
+.data-sheet .card.ai-card::before, .data-sheet .card.ai-card::after { display: none; }
+body.sheet-open { overflow: hidden; }
+.data-sheet .card.ai-card { margin-top: 0 !important; padding-top: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+
+/* Import review: grouped by marker, Save pinned to the bottom */
+.review-groups { display: flex; flex-direction: column; gap: 8px; }
+.rg { border: 1px solid #e6ebf1; border-radius: 16px; overflow: hidden; background: #fff; }
+.rg-h { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #f6f8fb; }
+.rg input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: #1d5fb8; }
+.rg-toggle { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 40px; border: 0; background: none; font: inherit; text-align: left; color: #16324f; cursor: pointer; padding: 0; min-width: 0; }
+.rg-name { flex: 1; min-width: 0; font-size: 14.5px; }
+.rg-name span { font-size: 12px; color: #6b7785; }
+.rg-count { flex: none; font-size: 12px; font-weight: 700; color: #1d5fb8; white-space: nowrap; }
+.rr { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid #eef1f5; font-size: 14px; }
+.rr-date { flex: 1; min-width: 0; color: #24384f; }
+.rr-date input[type="date"] { padding: 6px; min-height: 36px; margin: 0; }
+.rr .rr-value { flex: none; width: 76px; min-height: 36px; padding: 6px 10px; margin: 0; font-weight: 600; border-radius: 9px; }
+.rr-unit { flex: none; width: 44px; font-size: 12px; color: #6b7785; overflow: hidden; text-overflow: ellipsis; }
+.rr .badge { flex: none; margin: 0; }
+.rr-flag-space { flex: none; width: 40px; }
+.rr.skipped-row > :not(input) { opacity: .55; }
+.review-savebar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 4px -18px -28px; padding: 12px 18px max(16px, env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid #e6ebf1; }
+.review-savebar .muted { margin-right: auto; }
+.review-savebar .btn:last-child { min-width: 150px; }
+
+/* ---------- Desktop (1024px and up): left sidebar, wider content, side columns ---------- */
+.home-cols, .home-main, .home-side, .marker-cols, .marker-side { min-width: 0; }
+@media (min-width: 1024px) {
+  .app.home-dark { max-width: none; margin: 0; padding-left: 248px; }
+  .app.home-dark::before { content: ""; position: fixed; inset: 0 auto 0 0; width: 248px; z-index: 30;
+    background: radial-gradient(80% 40% at 100% 0%, rgba(54,110,184,.45), transparent 70%), linear-gradient(180deg, #16324f, #0b1c30); }
+  /* Logo and initials sit at the top of the sidebar. */
+  .home-dark .top { position: fixed; top: 0; left: 0; width: 248px; z-index: 31; background: transparent; padding: 24px 20px 18px; }
+  /* The tab bar becomes the sidebar's menu. */
+  .bottom-nav { position: fixed; top: 92px; bottom: auto; left: 0; transform: none; width: 248px; max-width: none; z-index: 31; flex-direction: column; gap: 4px; padding: 0 16px; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+  .bottom-nav .nav-btn { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 46px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 600; color: #cfdbea; }
+  .bottom-nav .nav-btn:hover { background: rgba(255,255,255,.06); }
+  .bottom-nav .nav-btn.active { color: #fff; background: rgba(255,255,255,.12); }
+  .nav-pill { padding: 0; }
+  .nav-btn.active .nav-pill { background: none; }
+  /* Coach me lives at the bottom of the sidebar, always with its label. */
+  .coach-fab-dock { left: 16px; right: auto; bottom: 24px; transform: none; width: 216px; max-width: none; justify-content: stretch; z-index: 32; }
+  .coach-fab, .coach-fab.compact { width: 100%; justify-content: flex-start; padding: 0 16px; gap: 10px; height: 48px; border-radius: 14px; }
+  .coach-fab.compact .coach-fab-label { display: inline; }
+  .app:has(.coach-fab-dock) .content { padding-bottom: 48px; }
+
+  .content { padding: 28px 36px 48px; max-width: 1240px; width: 100%; box-sizing: border-box; }
+  .home-hero, .page-hero { margin: 0 0 22px; border-radius: 24px; padding: 22px 28px 24px; }
+  .notice { left: calc(50% + 124px); max-width: 560px; bottom: 24px !important; }
+
+  /* Home: metrics on the left, vitals / AI story / meds / habits on the right. */
+  .home-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+  .home-side > :first-child { margin-top: 0; }
+  .metric-grid { grid-template-columns: repeat(3, 1fr); }
+  .home-dark .search { max-width: 420px; }
+
+  /* Marker page: chart on the left, AI cards on the right. */
+  .marker-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+  .marker-cols .chart-wrap { margin-top: 0; }
+  .marker-side .trend-card:first-child { margin-top: 12px !important; }
+  .marker-hero .tabs { max-width: 320px; }
+  .marker-hero .tab { flex: 1; }
+
+  /* Sheets open as a centred dialog. */
+  .sheet-backdrop { align-items: center; padding-left: 248px; }
+  .sheet { max-width: 560px; border-radius: 26px; max-height: 86vh; }
+  .data-list { max-width: 760px; }
+  .data-group { max-width: 760px; }
+  .visit-actions { max-width: 560px; }
+}
+@media print { .app.home-dark { padding-left: 0; } .app.home-dark::before { display: none; } }
+.data-sheet { padding-bottom: 0; }
+.data-sheet::after { content: ""; display: block; height: max(28px, env(safe-area-inset-bottom)); }
+.data-sheet:has(.review-savebar)::after { display: none; }
+.review-savebar { margin: 4px -18px 0; }
+.rr .badge, .rr-flag-space { flex: none; width: 52px; text-align: center; box-sizing: border-box; }
+@media (min-width: 1024px) {
+  .home-side .metric-grid { grid-template-columns: repeat(2, 1fr); }
+  .marker-line { max-width: 560px; }
+  /* Reading pages keep a comfortable line length. */
+  .content > section > :not(.page-hero):not(.home-hero):not(.home-cols):not(.marker-cols) { max-width: 880px; }
+}

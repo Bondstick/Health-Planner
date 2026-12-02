@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { formatValue, resultStatus } from "./lib/analysis";
 import { chartPosition, type HabitChange } from "./lib/lifestyle";
 import { rangeLabel } from "./lib/markers";
@@ -35,8 +36,22 @@ export function Chart({
   optHigh: number | null;
   unit: string;
 }) {
-  // Fixed drawing area; the SVG scales to the card's full width.
-  const W = 340;
+  // The drawing is as wide as its card, in real pixels, so text and dots keep
+  // the same size on a phone and on a wide desktop screen. 340 until measured.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(340);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setW(Math.max(280, Math.min(1400, w)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const H = 340;
   const LEFT = 36; // room for the value labels of the gridlines
   const RIGHT = 30; // room for the limit values, outside the plot so they never cover a reading
@@ -80,6 +95,7 @@ export function Chart({
 
   return (
     <>
+      <div ref={boxRef} className="chart-box">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Trend chart in ${unit}`}>
         <defs>
           <clipPath id="plot-area">
@@ -202,6 +218,7 @@ export function Chart({
           ) : null,
         )}
       </svg>
+      </div>
       <ul className="chart-legend chips">
         {band && (
           <li><span className="swatch limit" />Normal {bandText} {unit}</li>
