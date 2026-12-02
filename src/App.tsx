@@ -6,10 +6,15 @@ import { isOnlySample, mergeResults } from "./lib/storage";
 import {
   deleteAllCloudData,
   deleteCloudMedication,
+  deleteCloudVital,
   loadCloudHabits,
+  loadCloudHeight,
   loadCloudMedications,
+  loadCloudVitals,
   saveCloudHabits,
+  saveCloudHeight,
   saveCloudMedication,
+  saveCloudVital,
   saveCloudProfile,
   syncCloudResults,
 } from "./lib/cloud";
@@ -37,6 +42,8 @@ import type { WearableDay } from "./lib/wearables";
 import { MedicationsCard, type MedicationsState } from "./Medications";
 import { WearablesCard, useWearables, type WearablesState } from "./Wearables";
 import { WearableTrends } from "./WearableTrends";
+import { VisitVitalsCard, VitalsCard, type VitalsState } from "./Vitals";
+import { bpQuestions, hasVitals, mergeVitals, vitalLines, vitalsSummary, type VitalReading, type VitalsSummary } from "./lib/vitals";
 
 // Key metrics whose trend charts show habit-change markers.
 const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
@@ -139,6 +146,70 @@ export default function App({
   // Wearable summaries; in the phone app this also syncs Health Connect / Apple Health on open.
   const wearables = useWearables(user.uid);
 
+  // Vitals typed in by the person, and their height. Loaded like medications.
+  const [vitalReadings, setVitalReadings] = useState<VitalReading[]>([]);
+  const [heightCm, setHeightCm] = useState<number | null>(null);
+  const [vitalsStatus, setVitalsStatus] = useState<VitalsState["status"]>("loading");
+  const [vitalsAttempt, setVitalsAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setVitalsStatus("loading");
+    Promise.all([loadCloudVitals(user.uid), loadCloudHeight(user.uid)])
+      .then(([list, h]) => {
+        if (cancelled) return;
+        setVitalReadings(list);
+        setHeightCm(h);
+        setVitalsStatus("ready");
+      })
+      .catch((err) => {
+        console.error("Loading vitals failed", err);
+        if (!cancelled) setVitalsStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user.uid, vitalsAttempt]);
+
+  const vitals: VitalsState = {
+    readings: vitalReadings,
+    heightCm,
+    status: vitalsStatus,
+    onSave: async (r) => {
+      try {
+        await saveCloudVital(user.uid, r);
+        setVitalReadings((list) => [...list.filter((x) => x.id !== r.id), r]);
+        return true;
+      } catch (err) {
+        console.error("Saving a vital reading failed", err);
+        return false;
+      }
+    },
+    onRemove: async (id) => {
+      try {
+        await deleteCloudVital(user.uid, id);
+        setVitalReadings((list) => list.filter((x) => x.id !== id));
+        return true;
+      } catch (err) {
+        console.error("Removing a vital reading failed", err);
+        return false;
+      }
+    },
+    onSaveHeight: async (cm) => {
+      try {
+        await saveCloudHeight(user.uid, cm);
+        setHeightCm(cm);
+        return true;
+      } catch (err) {
+        console.error("Saving height failed", err);
+        return false;
+      }
+    },
+    onRetry: () => setVitalsAttempt((n) => n + 1),
+  };
+  // Phone days with typed readings mixed in, for Home, Visit prep and the coach.
+  const vitalDays = useMemo(() => mergeVitals(wearables.days, vitalReadings), [wearables.days, vitalReadings]);
+  const vitalSummary = useMemo(() => vitalsSummary(vitalDays, heightCm), [vitalDays, heightCm]);
+
   const medications: MedicationsState = {
     meds,
     status: medsStatus,
@@ -210,7 +281,7 @@ export default function App({
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} habits={habits} wearableDays={wearables.days} />
+            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} habits={habits} wearableDays={vitalDays} heightCm={heightCm} hasTyped={vitalReadings.length > 0} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -220,6 +291,8 @@ export default function App({
             medications={medications}
             habits={habits}
             wearables={wearables}
+            vitals={vitals}
+            weightChangeKg={vitalSummary.weight?.changeKg ?? null}
             onSave={(rows) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
@@ -235,7 +308,7 @@ export default function App({
             }}
           />
         )}
-        {tab === "visit" && <VisitPrep results={results} medications={medications} habits={habits} />}
+        {tab === "visit" && <VisitPrep results={results} medications={medications} habits={habits} vitals={vitalSummary} heightCm={heightCm} />}
         {tab === "ask" && <Ask results={results} />}
         {tab === "settings" && (
           <Settings
@@ -266,7 +339,7 @@ export default function App({
       </main>
 
       {tab === "home" && !openMarker && (
-        <CoachButton results={results} habitSnapshots={habitSnaps} onVisitPrep={() => go("visit")} />
+        <CoachButton results={results} habitSnapshots={habitSnaps} vitals={vitalLines(vitalSummary)} onVisitPrep={() => go("visit")} />
       )}
 
       <nav className="bottom-nav" aria-label="Main">
@@ -333,6 +406,8 @@ function Home({
   onGoAdd,
   habits,
   wearableDays,
+  heightCm,
+  hasTyped,
 }: {
   results: Result[];
   name: string;
@@ -342,6 +417,8 @@ function Home({
   onGoAdd: () => void;
   habits: HabitsState;
   wearableDays: WearableDay[];
+  heightCm: number | null;
+  hasTyped: boolean;
 }) {
   const [query, setQuery] = useState("");
 
@@ -363,7 +440,7 @@ function Home({
           <p className="muted">Import your first lab report to see your numbers and trends.</p>
           <button className="btn full" onClick={onGoAdd}>Import a PDF</button>
         </div>
-        <WearableTrends days={wearableDays} />
+        <WearableTrends days={wearableDays} heightCm={heightCm} hasTyped={hasTyped} />
         <MedicationsCard state={medications} readOnly />
         <LifestyleCard state={habits} readOnly />
       </section>
@@ -440,7 +517,7 @@ function Home({
         })}
       </div>
 
-      <WearableTrends days={wearableDays} />
+      <WearableTrends days={wearableDays} heightCm={heightCm} hasTyped={hasTyped} />
 
       <FiveYearStory results={results} />
 
@@ -799,6 +876,8 @@ function AddResults({
   medications,
   habits,
   wearables,
+  vitals,
+  weightChangeKg,
   onSave,
 }: {
   uid: string;
@@ -807,6 +886,8 @@ function AddResults({
   medications: MedicationsState;
   habits: HabitsState;
   wearables: WearablesState;
+  vitals: VitalsState;
+  weightChangeKg: number | null;
   onSave: (rows: Result[]) => void;
 }) {
   const [reportDate, setReportDate] = useState("");
@@ -885,6 +966,7 @@ function AddResults({
           <p className="note">To save, add {missing.join(", ")}.</p>
         )}
       </div>
+      <VitalsCard state={vitals} days={wearables.days} weightChangeKg={weightChangeKg} />
       <MedicationsCard state={medications} />
       <LifestyleCard state={habits} />
       {!wearables.native && <WearablesCard state={wearables} />}
@@ -961,11 +1043,13 @@ function VisitSummary({
   meds,
   habitSnapshots,
   questions,
+  vitals,
 }: {
   results: Result[];
   meds: Medication[];
   habitSnapshots: HabitSnapshot[];
   questions: string[];
+  vitals: string[];
 }) {
   const current = latestSnapshot(habitSnapshots);
   const lifestyle = current ? habitLines(current) : [];
@@ -973,7 +1057,7 @@ function VisitSummary({
     const dates = results.map((r) => r.reportDate).sort();
     // A change to the medication list makes a fresh summary.
     const medKey = meds.map((d) => `${d.name}|${d.dose}|${d.frequency}`).sort().join(";");
-    return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}:${medKey}:${lifestyle.join(";")}`;
+    return `visit-summary:${results.length}:${dates[dates.length - 1] ?? ""}:${medKey}:${lifestyle.join(";")}:${vitals.join(";")}`;
   })();
   const [text, setText] = useState<string | null>(() => {
     try {
@@ -995,6 +1079,7 @@ function VisitSummary({
         medications: meds
           .map((d) => ({ name: d.name, dose: [d.dose, d.frequency].filter(Boolean).join(", "), startDate: "" })),
         lifestyle,
+        vitals,
         questions: questions.slice(0, 20),
       });
       const data = await res.json();
@@ -1019,7 +1104,7 @@ function VisitSummary({
         <p className="summary-text">{text}</p>
       ) : (
         <>
-          <p className="muted">Turns your results, medications and questions into one page to bring to the appointment.</p>
+          <p className="muted">Turns your results, vitals, medications and questions into one page to bring to the appointment.</p>
           <button className="btn" onClick={generate} disabled={busy}>
             {busy ? "Drafting…" : "Draft visit summary"}
           </button>
@@ -1035,14 +1120,24 @@ function VisitPrep({
   results,
   medications,
   habits,
+  vitals,
+  heightCm,
 }: {
   results: Result[];
   medications: MedicationsState;
   habits: HabitsState;
+  vitals: VitalsSummary;
+  heightCm: number | null;
 }) {
-  const items = visitPrepItems(results);
+  // Blood pressure is listed like a flagged lab when home readings run high.
+  const bpAsk = bpQuestions(vitals);
+  const items: { name: string; questions: string[] }[] = [
+    ...(bpAsk.length ? [{ name: "Blood pressure", questions: bpAsk }] : []),
+    ...visitPrepItems(results).map((i) => ({ name: i.marker.name, questions: i.questions })),
+  ];
+  const vitalCount = [vitals.bp, vitals.weight, vitals.bmi, vitals.rhr].filter((v) => v !== null).length;
   const text = items
-    .map((i) => `${i.marker.name}:\n${i.questions.map((q) => `- ${q}`).join("\n")}`)
+    .map((i) => `${i.name}:\n${i.questions.map((q) => `- ${q}`).join("\n")}`)
     .join("\n\n");
   const [copied, setCopied] = useState(false);
 
@@ -1050,7 +1145,8 @@ function VisitPrep({
     return (
       <section>
         <PageHero title="Visit prep" sub="Everything to bring to your next appointment." />
-        <div className="card"><p className="muted">No results yet. Import a lab report in {ADD_PAGE} to get questions for your doctor.</p></div>
+        {hasVitals(vitals) && <VisitVitalsCard summary={vitals} heightCm={heightCm} />}
+        <div className="card"><p className="muted">No lab results yet. Import a lab report in {ADD_PAGE} to get questions for your doctor.</p></div>
       </section>
     );
   }
@@ -1062,9 +1158,11 @@ function VisitPrep({
         <div className="hero-pills">
           <span className="hero-pill glass">{items.length} to discuss</span>
           <span className="hero-pill glass">{medications.meds.length} {medications.meds.length === 1 ? "medication" : "medications"}</span>
+          {vitalCount > 0 && <span className="hero-pill glass">{vitalCount} {vitalCount === 1 ? "vital" : "vitals"}</span>}
           <span className="hero-pill glass">{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
         </div>
       </PageHero>
+      {hasVitals(vitals) && <VisitVitalsCard summary={vitals} heightCm={heightCm} />}
       <MedicationsCard state={medications} readOnly />
       <LifestyleCard state={habits} readOnly />
       <VisitSummary
@@ -1072,11 +1170,12 @@ function VisitPrep({
         results={results}
         meds={medications.meds}
         habitSnapshots={habits.snapshots}
+        vitals={vitalLines(vitals)}
         questions={items.flatMap((i) => i.questions)} />
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (
-        <div className="card visit-item" key={i.marker.name}>
-          <h2>{i.marker.name}</h2>
+        <div className="card visit-item" key={i.name}>
+          <h2>{i.name}</h2>
           <p className="visit-ask">Ask your doctor</p>
           <ol>{i.questions.map((q) => <li key={q}>{q}</li>)}</ol>
         </div>
@@ -1182,7 +1281,7 @@ function Settings({
         <h2>About</h2>
         <ul>
           <li><strong>What it does:</strong> brings lab results from several clinics into one view, shows trends for each marker, flags markers near or beyond a limit, and prepares questions for a visit.</li>
-          <li><strong>Your data:</strong> your profile, medications, habits and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
+          <li><strong>Your data:</strong> your profile, height, vitals, medications, habits and the results read from your reports are saved to your account. The PDF files themselves are not kept. Your name and date of birth are never sent to the AI.</li>
           <li><strong>AI note:</strong> trend notes are written by Google Gemini from the numbers shown in the app. Habit-change markers on the charts show timing, not cause.</li>
           <li><strong>Not medical advice:</strong> optimal ranges are general guides. Check results with your doctor or lab report.</li>
         </ul>
@@ -1241,7 +1340,7 @@ function DataCard({ user, resultCount, onDeleteResults }: { user: User; resultCo
         <button className="link danger-link" onClick={() => setDeleting(true)}>Delete my account</button>
       ) : (
         <div>
-          <p>This permanently deletes your account, profile, medications, habits, wearable data and every saved result. It can't be undone.</p>
+          <p>This permanently deletes your account, profile, vitals, medications, habits, wearable data and every saved result. It can't be undone.</p>
           <label>Enter your password to confirm
             <input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
           </label>

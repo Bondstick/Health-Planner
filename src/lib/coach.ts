@@ -1,4 +1,4 @@
-// "Coach me": a short fitness and lifestyle brief from the latest results and habits.
+// "Coach me": a short fitness and lifestyle brief from the latest results, habits and vitals.
 // The latest value, range and trend of up to 12 markers and the current habit lines
 // go to the AI function; the person's name and birth date never do.
 
@@ -40,10 +40,10 @@ export function parseBrief(raw: unknown): CoachBrief | null {
 }
 
 // One brief per set of inputs: new results or a habits update make a fresh one.
-export function coachCacheKey(markers: MarkerSummary[], lifestyle: string[]): string {
+export function coachCacheKey(markers: MarkerSummary[], lifestyle: string[], vitals: string[] = []): string {
   const m = markers.map((x) => `${x.name}=${x.latest}@${x.date}`).join(",");
   let h = 0;
-  for (const ch of m + "|" + lifestyle.join(";")) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  for (const ch of m + "|" + lifestyle.join(";") + (vitals.length ? "|" + vitals.join(";") : "")) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return `coach:v1:${(h >>> 0).toString(36)}`;
 }
 
@@ -56,8 +56,8 @@ export function readCachedBrief(key: string): CoachBrief | null {
   }
 }
 
-export async function fetchBrief(markers: MarkerSummary[], lifestyle: string[], key: string): Promise<CoachBrief> {
-  const res = await aiFetch("/api/coach", { markers, lifestyle });
+export async function fetchBrief(markers: MarkerSummary[], lifestyle: string[], key: string, vitals: string[] = []): Promise<CoachBrief> {
+  const res = await aiFetch("/api/coach", { markers, lifestyle, vitals });
   const data = await res.json().catch(() => ({}));
   const brief = res.ok ? parseBrief(data.brief) : null;
   if (!brief) throw new Error(data.error || "Could not write a brief");

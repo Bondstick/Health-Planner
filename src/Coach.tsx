@@ -35,10 +35,12 @@ function shortDay(iso: string): string {
 export function CoachButton({
   results,
   habitSnapshots,
+  vitals,
   onVisitPrep,
 }: {
   results: Result[];
   habitSnapshots: HabitSnapshot[];
+  vitals: string[];
   onVisitPrep: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,6 +57,7 @@ export function CoachButton({
         <CoachSheet
           results={results}
           habitSnapshots={habitSnapshots}
+          vitals={vitals}
           onClose={() => setOpen(false)}
           onVisitPrep={() => {
             setOpen(false);
@@ -69,18 +72,20 @@ export function CoachButton({
 function CoachSheet({
   results,
   habitSnapshots,
+  vitals,
   onClose,
   onVisitPrep,
 }: {
   results: Result[];
   habitSnapshots: HabitSnapshot[];
+  vitals: string[];
   onClose: () => void;
   onVisitPrep: () => void;
 }) {
   const markers = useMemo(() => markerSummaries(results), [results]);
   const habits = latestSnapshot(habitSnapshots);
   const lifestyle = useMemo(() => (habits ? habitLines(habits) : []), [habits]);
-  const key = coachCacheKey(markers, lifestyle);
+  const key = coachCacheKey(markers, lifestyle, vitals);
   const lastLab = results.map((r) => r.reportDate).sort().slice(-1)[0] ?? "";
   const doctor = doctorNote(outOfRange(markers));
 
@@ -93,7 +98,7 @@ function CoachSheet({
     setBusy(true);
     setErr(null);
     try {
-      setBrief(await fetchBrief(markers, lifestyle, key));
+      setBrief(await fetchBrief(markers, lifestyle, key, vitals));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -206,6 +211,7 @@ function CoachSheet({
             <ul className="coach-steps">
               <li><i className="ck">✓</i>Latest labs<small>{shortDay(lastLab)}</small></li>
               <li><i className="ck">✓</i>Your current habits<small>{habits ? `${monthYear(habits.date)} update` : "None saved"}</small></li>
+              <li><i className="ck">✓</i>Your vitals<small>{vitals.length ? "Last 30 days" : "None saved"}</small></li>
               <li><i className="spin" />Writing your brief</li>
             </ul>
             <div className="coach-skel" style={{ width: "92%" }} />
@@ -224,8 +230,13 @@ function CoachSheet({
               <span className="coach-ico" aria-hidden="true"><PulseIcon /></span>
               <div>
                 <h2 id="coach-title">Your coach brief</h2>
-                <p className="muted">From your {shortDay(lastLab)} labs{habits ? ` + ${monthYear(habits.date)} habits` : ""}</p>
+                <p className="muted">Today · 30-second read</p>
               </div>
+            </div>
+            <div className="coach-srcs">
+              <span>Labs · {shortDay(lastLab)}</span>
+              {habits && <span>Habits · {monthYear(habits.date)}</span>}
+              {vitals.length > 0 && <span className="vit">Vitals · 30 days</span>}
             </div>
 
             {canSpeak() && (

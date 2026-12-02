@@ -1,19 +1,39 @@
 import { useState } from "react";
 import { niceStep } from "./Chart";
 import { WEARABLE_METRICS, average, latestDay, seriesFor, type SeriesPoint, type WearableDay, type WearableMetric } from "./lib/wearables";
+import { bmiOf, kgToLb } from "./lib/vitals";
 
-// Home's Wearables section: one tile per item with a 30-day sparkline.
-// Tapping a tile opens the full chart for every day saved. Read-only.
-export function WearableTrends({ days }: { days: WearableDay[] }) {
-  const [open, setOpen] = useState<WearableMetric | null>(null);
-  const metrics = WEARABLE_METRICS.filter((m) => seriesFor(days, m.field).length > 0);
+// A tile: one wearable item, with an optional change of units (weight in lb) or a
+// value worked out from another (BMI from weight and height).
+type Tile = WearableMetric & { id: string; scale?: (v: number) => number };
+
+function tilesFor(heightCm: number | null): Tile[] {
+  const out: Tile[] = [];
+  for (const m of WEARABLE_METRICS) {
+    if (m.field === "weightKg") {
+      out.push({ ...m, id: "weight", unit: "lb", scale: kgToLb, show: (d) => kgToLb(d.weightKg!).toFixed(1) });
+      if (heightCm)
+        out.push({ ...m, id: "bmi", label: "BMI", unit: "", scale: (v) => bmiOf(v, heightCm), show: (d) => String(bmiOf(d.weightKg!, heightCm)) });
+    } else out.push({ ...m, id: m.field });
+  }
+  return out;
+}
+
+const scaled = (points: SeriesPoint[], t: Tile) => (t.scale ? points.map((p) => ({ ...p, value: t.scale!(p.value) })) : points);
+
+// Home's Wearables & vitals section: one tile per item with a 30-day sparkline.
+// Phone data and readings typed in My Data are combined. Tapping a tile opens the
+// full chart for every day saved. Read-only.
+export function WearableTrends({ days, heightCm = null, hasTyped = false }: { days: WearableDay[]; heightCm?: number | null; hasTyped?: boolean }) {
+  const [open, setOpen] = useState<Tile | null>(null);
+  const metrics = tilesFor(heightCm).filter((m) => seriesFor(days, m.field).length > 0);
   if (!metrics.length) return null;
 
   if (open) {
-    const all = seriesFor(days, open.field);
+    const all = scaled(seriesFor(days, open.field), open);
     return (
       <div className="card wearable-detail">
-        <button className="link" onClick={() => setOpen(null)}>← All wearables</button>
+        <button className="link" onClick={() => setOpen(null)}>← Back</button>
         <h2>{open.label}</h2>
         <p className="muted small">
           {all.length} {all.length === 1 ? "day" : "days"} from {all[0].date} to {all[all.length - 1].date}
@@ -28,21 +48,23 @@ export function WearableTrends({ days }: { days: WearableDay[] }) {
   const latest = latestDay(days);
   return (
     <>
-      <h2 className="section-title">Wearables</h2>
+      <h2 className="section-title">Wearables &amp; vitals</h2>
       <div className="metric-grid">
         {metrics.map((m) => {
-          const recent = seriesFor(days, m.field, 30);
+          const recent = scaled(seriesFor(days, m.field, 30), m);
           const lastDay = [...days].filter((d) => d[m.field] !== null).sort((a, b) => a.date.localeCompare(b.date)).pop()!;
           const avg = average(recent);
           return (
-            <button key={m.field} className="metric-card wearable-tile" onClick={() => setOpen(m)}>
+            <button key={m.id} className="metric-card wearable-tile" onClick={() => setOpen(m)}>
               <span className="metric-text">
                 <span className="metric-name">{m.label}</span>
                 <span className="metric-value">
                   {m.show(lastDay)} {m.unit && m.field !== "sleepMinutes" && <small>{m.unit}</small>}
                 </span>
                 <span className="metric-trend">
-                  {avg !== null && recent.length > 1 ? `30-day avg ${fmtAvg(m, avg)}` : lastDay.date}
+                  {avg !== null && recent.length > 1
+                    ? `30-day avg ${fmtAvg(m, avg)}${m.field === "bpSystolic" ? bottomAvg(days) : ""}`
+                    : lastDay.date}
                 </span>
                 {recent.length > 1 && <Sparkline points={recent} />}
               </span>
@@ -50,14 +72,20 @@ export function WearableTrends({ days }: { days: WearableDay[] }) {
           );
         })}
       </div>
-      {latest && <p className="muted small">From your phone, last day {latest.date}.</p>}
+      {latest && <p className="muted small">{hasTyped ? "From your phone and readings you added" : "From your phone"}, last day {latest.date}.</p>}
     </>
   );
 }
 
-function fmtAvg(m: WearableMetric, v: number): string {
+// "/81": the 30-day average of the bottom number, shown after the top one.
+function bottomAvg(days: WearableDay[]): string {
+  const v = average(seriesFor(days, "bpDiastolic", 30));
+  return v === null ? "" : `/${Math.round(v)}`;
+}
+
+function fmtAvg(m: Tile, v: number): string {
   if (m.field === "sleepMinutes") return `${Math.floor(v / 60)}h ${Math.round(v % 60)}m`;
-  if (m.field === "weightKg") return `${Math.round(v * 10) / 10}`;
+  if (m.field === "weightKg") return (Math.round(v * 10) / 10).toFixed(1);
   return Math.round(v).toLocaleString("en-US");
 }
 

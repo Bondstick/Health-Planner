@@ -4,6 +4,7 @@
 //   users/{uid}/medications/{id}  one document per medication the user added
 //   users/{uid}/lifestyle/{date}  one snapshot of the user's habits per day they were saved
 //   users/{uid}/wearables/{date}  one daily summary from Health Connect (Android) or Apple Health (iPhone)
+//   users/{uid}/vitals/{id}       one blood pressure, weight or resting heart rate reading the user typed in
 // Only parsed results are stored, never the PDF files.
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { fbDb } from "./firebase";
@@ -11,6 +12,7 @@ import type { HabitSnapshot, Habits, Smoking } from "./lifestyle";
 import type { Medication } from "./medications";
 import { WEARABLE_FIELDS, type WearableDay } from "./wearables";
 import { EMPTY_PROFILE, type Profile } from "./profile";
+import type { VitalReading, VitalType } from "./vitals";
 import { resultKey } from "./storage";
 import type { Result } from "./types";
 
@@ -190,12 +192,63 @@ export async function deleteAllCloudWearables(uid: string): Promise<void> {
   }
 }
 
-// Deletes the profile, every saved result, medication, habit snapshot and wearable summary for this user.
+// Height lives on the profile document, next to name and date of birth.
+export async function loadCloudHeight(uid: string): Promise<number | null> {
+  const snap = await getDoc(doc(fbDb(), "users", uid));
+  return snap.exists() ? num(snap.data().heightCm) : null;
+}
+
+export async function saveCloudHeight(uid: string, heightCm: number): Promise<void> {
+  await setDoc(doc(fbDb(), "users", uid), { heightCm, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+const VITAL_TYPES: VitalType[] = ["bp", "weight", "rhr"];
+
+export async function loadCloudVitals(uid: string): Promise<VitalReading[]> {
+  const snap = await getDocs(collection(fbDb(), "users", uid, "vitals"));
+  return snap.docs
+    .map((d) => {
+      const v = d.data();
+      return {
+        id: d.id,
+        type: v.type,
+        date: str(v.date),
+        time: str(v.time),
+        systolic: num(v.systolic),
+        diastolic: num(v.diastolic),
+        pulse: num(v.pulse),
+        weightKg: num(v.weightKg),
+        bpm: num(v.bpm),
+      } as VitalReading;
+    })
+    .filter((r) => VITAL_TYPES.includes(r.type) && /^\d{4}-\d{2}-\d{2}$/.test(r.date));
+}
+
+export async function saveCloudVital(uid: string, r: VitalReading): Promise<void> {
+  const { id, ...fields } = r;
+  await setDoc(doc(fbDb(), "users", uid, "vitals", id), { ...fields, savedAt: serverTimestamp() });
+}
+
+export async function deleteCloudVital(uid: string, id: string): Promise<void> {
+  await deleteDoc(doc(fbDb(), "users", uid, "vitals", id));
+}
+
+async function deleteAllCloudVitals(uid: string): Promise<void> {
+  const list = await loadCloudVitals(uid);
+  for (let i = 0; i < list.length; i += BATCH) {
+    const b = writeBatch(fbDb());
+    list.slice(i, i + BATCH).forEach((v) => b.delete(doc(fbDb(), "users", uid, "vitals", v.id)));
+    await b.commit();
+  }
+}
+
+// Deletes the profile, every saved result, medication, habit snapshot, wearable summary and vital reading for this user.
 export async function deleteAllCloudData(uid: string): Promise<void> {
   const results = await loadCloudResults(uid);
   await syncCloudResults(uid, results, []);
   await deleteAllCloudMedications(uid);
   await deleteAllCloudHabits(uid);
   await deleteAllCloudWearables(uid);
+  await deleteAllCloudVitals(uid);
   await deleteDoc(doc(fbDb(), "users", uid));
 }

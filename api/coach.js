@@ -1,8 +1,8 @@
 // Vercel serverless function. "Coach me": a short fitness and lifestyle brief from
 // the user's latest lab results and current habits. Keeps the Gemini key on the server.
-// POST { markers: [{name, unit, latest, date, low, high, status, trend}], lifestyle: [string] }
+// POST { markers: [{name, unit, latest, date, low, high, status, trend}], lifestyle: [string], vitals?: [string] }
 // Returns { brief: { well: [{tag, text}], watch: [{tag, text}], tips: [string] } }.
-// Only marker values, dates, ranges and habit lines are sent, never names or birth dates.
+// Only marker values, dates, ranges, habit lines and 30-day vital averages are sent, never names or birth dates.
 
 import { requireUser, takeAiCall } from "./_lib/guard.js";
 
@@ -38,10 +38,10 @@ function rangeText(low, high) {
   return "not given";
 }
 
-export function buildCoachPrompt(markers, lifestyle) {
+export function buildCoachPrompt(markers, lifestyle, vitals = []) {
   return [
     "You are a friendly, encouraging fitness and lifestyle coach inside a personal lab-results app.",
-    "You read the person's latest lab results and the habits they reported, and write a brief they can read in 30 seconds.",
+    "You read the person's latest lab results, the habits they reported and their recent vitals (home blood pressure, weight, BMI, resting heart rate), and write a brief they can read in 30 seconds.",
     "Rules:",
     "- Use only the numbers, dates and habits given below. Never invent a figure, habit or event.",
     "- Do not diagnose or name a condition. Do not recommend, start, stop or change any medicine, supplement or dose.",
@@ -49,6 +49,7 @@ export function buildCoachPrompt(markers, lifestyle) {
     "- Tips are everyday habits only: movement, food, sleep, alcohol, stress, smoking. Make each one small and specific to try this week.",
     "- Plain, warm language for an adult with no medical training. Each text is one sentence of at most 20 words.",
     "- If no habits are listed, do not guess them; base everything on the lab results.",
+    "- Vitals are 30-day home averages. They may appear under well or watch (tag e.g. \"BP 131/83\" or \"Weight -3.6 lb\"). Home blood pressure at or above 130/80 is worth watching.",
     "Reply as JSON with these fields:",
     '- "well": 1 or 2 items going well, each { "tag": short label with the number, e.g. "eGFR 92", "text": one sentence }.',
     '- "watch": 0 to 3 results to watch, most important first, each { "tag": e.g. "LDL 161", "text": one sentence on what changed }.',
@@ -60,6 +61,8 @@ export function buildCoachPrompt(markers, lifestyle) {
     ),
     "Current habits (as reported):",
     ...(lifestyle.length ? lifestyle.map((l) => `- ${l}`) : ["- None listed"]),
+    "Vitals (last 30 days):",
+    ...(vitals.length ? vitals.map((l) => `- ${l}`) : ["- None listed"]),
   ].join("\n");
 }
 
@@ -117,6 +120,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Need 1 to 12 valid markers" });
   }
   const lifestyle = cleanLifestyle(body.lifestyle);
+  const vitals = cleanLifestyle(body.vitals);
 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   if (!(await takeAiCall(user, res))) return;
@@ -127,7 +131,7 @@ export default async function handler(req, res) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: buildCoachPrompt(markers, lifestyle) }] }],
+        contents: [{ parts: [{ text: buildCoachPrompt(markers, lifestyle, vitals) }] }],
         generationConfig: { maxOutputTokens: 2048, temperature: 0.4, responseMimeType: "application/json" },
       }),
     });
