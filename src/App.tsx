@@ -188,9 +188,9 @@ export default function App({
   }, [results, user.uid]);
 
   return (
-    <div className={tab === "home" && !openMarker ? "app home-dark" : "app"}>
+    <div className="app home-dark">
       <header className="top">
-        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }} aria-label="Home"><Logo light={tab === "home" && !openMarker} /></button>
+        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }} aria-label="Home"><Logo light /></button>
         {profileLabel(profile) && <span className="profile-pill">{profileLabel(profile)}</span>}
       </header>
 
@@ -275,6 +275,20 @@ export default function App({
   );
 }
 
+// Navy header at the top of each page, matching Home.
+function PageHero({ title, accent, sub, children }: { title: string; accent?: string; sub?: string; children?: React.ReactNode }) {
+  return (
+    <div className="page-hero">
+      <h1 className="home-headline page-title">
+        {title}
+        {accent && <> <em>{accent}</em></>}
+      </h1>
+      {sub && <p className="page-sub">{sub}</p>}
+      {children}
+    </div>
+  );
+}
+
 function NavButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button className={active ? "nav-btn active" : "nav-btn"} onClick={onClick}>
@@ -316,7 +330,7 @@ function Home({
   if (results.length === 0) {
     return (
       <section>
-        <div className="home-hero">
+        <div className="home-hero page-hero">
           <p className="home-hi">{name ? `Welcome, ${name}` : "Welcome"}</p>
           <h1 className="home-headline">Your lab results,<br /><em>finally in one place.</em></h1>
           <ol className="home-steps">
@@ -348,7 +362,7 @@ function Home({
 
   return (
     <section>
-      <div className="home-hero">
+      <div className="home-hero page-hero">
         <p className="home-hi">{greeting()}{name ? `, ${name}` : ""}</p>
         <h1 className="home-headline">
           {years} {years === 1 ? "year" : "years"} of labs.<br /><em>One clear picture.</em>
@@ -583,24 +597,28 @@ function MarkerDetail({
 
   const s = resultStatus(last);
   const tabs: { id: "graph" | "table" | "explain"; label: string }[] = [
-    { id: "graph", label: "Graph View" },
+    { id: "graph", label: "Graph" },
     { id: "table", label: "Table" },
     { id: "explain", label: "AI Analysis" },
   ];
 
   return (
     <section>
-      <div className="marker-head">
-        <h1>{m.name}</h1>
-        <p className="muted">{last.value} {last.unit} · {last.reportDate}</p>
-      </div>
-
-      <div className="tabs" role="tablist">
+      <div className="page-hero marker-hero">
+        <div className="marker-hero-top">
+          <button className="hero-back" onClick={onBack}>‹ Home</button>
+          <span className={`hero-pill ${badgeClass(s)}`}>{s}</span>
+        </div>
+        <p className="home-hi">{m.name}</p>
+        <p className="marker-value">{last.value} <small>{last.unit}</small></p>
+        <p className="page-sub">{formatDay(last.reportDate)}{last.clinicName ? ` · ${last.clinicName}` : ""}</p>
+        <div className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? "tab active" : "tab"} onClick={() => setView(t.id)}>
             {t.label}
           </button>
         ))}
+        </div>
       </div>
 
       {view === "graph" && (
@@ -621,11 +639,11 @@ function MarkerDetail({
         const links = keyMetric ? habitCorrelations(history, m.name, last.unit, habitSnapshots) : [];
         return (
           <>
-          <div className="trend-card">
+          <div className="trend-card ai-card">
             <h2>AI Information: {m.name}</h2>
             <MarkerExplain key={m.name} name={m.name} unit={last.unit} />
           </div>
-          <div className="trend-card">
+          <div className="trend-card ai-card">
             <h2>AI Trend Intelligence</h2>
             <ul>
               <li><strong>Trajectory:</strong> {traj ?? "Not enough readings in the last three years."}</li>
@@ -855,7 +873,7 @@ function AddResults({
 
   return (
     <section>
-      <h1>{ADD_PAGE}</h1>
+      <PageHero title={ADD_PAGE} sub="Bring in your labs and keep your details current." />
       {/* In the phone app, the health connection comes first; on the website it sits with habits. */}
       {wearables.native && <WearablesCard state={wearables} />}
       <EpicImport uid={uid} existing={existing} medications={medications} onSave={onSave} />
@@ -941,7 +959,7 @@ function FiveYearStory({ results }: { results: Result[] }) {
   }
 
   return (
-    <div className="card story-card">
+    <div className="card story-card ai-card">
       <h2>Five-year story</h2>
       {story ? (
         <>
@@ -1025,7 +1043,7 @@ function VisitSummary({
   }
 
   return (
-    <div className="card visit-summary">
+    <div className="card visit-summary ai-card">
       <h2>AI visit summary</h2>
       {text ? (
         <p className="summary-text">{text}</p>
@@ -1058,11 +1076,25 @@ function VisitPrep({
     .join("\n\n");
   const [copied, setCopied] = useState(false);
 
-  if (results.length === 0) return <section><h1>Visit prep</h1><p>No results yet.</p></section>;
+  if (results.length === 0) {
+    return (
+      <section>
+        <PageHero title="Visit prep" sub="Everything to bring to your next appointment." />
+        <div className="card"><p className="muted">No results yet. Import a lab report in {ADD_PAGE} to get questions for your doctor.</p></div>
+      </section>
+    );
+  }
+  const questionCount = items.reduce((n, i) => n + i.questions.length, 0);
 
   return (
     <section>
-      <h1>Visit prep</h1>
+      <PageHero title="Visit prep" sub="Everything to bring to your next appointment.">
+        <div className="hero-pills">
+          <span className="hero-pill glass">{items.length} to discuss</span>
+          <span className="hero-pill glass">{medications.meds.length} {medications.meds.length === 1 ? "medication" : "medications"}</span>
+          <span className="hero-pill glass">{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
+        </div>
+      </PageHero>
       <MedicationsCard state={medications} readOnly />
       <LifestyleCard state={habits} readOnly />
       <VisitSummary
@@ -1073,8 +1105,9 @@ function VisitPrep({
         questions={items.flatMap((i) => i.questions)} />
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (
-        <div className="card" key={i.marker.name}>
+        <div className="card visit-item" key={i.marker.name}>
           <h2>{i.marker.name}</h2>
+          <p className="visit-ask">Ask your doctor</p>
           <ol>{i.questions.map((q) => <li key={q}>{q}</li>)}</ol>
         </div>
       ))}
@@ -1089,7 +1122,7 @@ function VisitPrep({
           {copied ? "Copied" : "Copy all"}
         </button>
       )}
-      <button className="btn secondary no-print" onClick={() => window.print()}>Print or save as PDF</button>
+      <button className="btn full no-print print-btn" onClick={() => window.print()}>Print or save as PDF</button>
       <p className="disclaimer">{DISCLAIMER}</p>
     </section>
   );
@@ -1107,10 +1140,14 @@ function Ask({ results }: { results: Result[] }) {
 
   return (
     <section>
-      <h1>Ask about your results</h1>
-      <p className="muted">Try: "latest LDL", "what does HbA1c mean", "what's on my watch list".</p>
-      <div className="card">
-        {log.length === 0 && <p className="muted">No questions yet.</p>}
+      <PageHero title="Ask about" accent="your results" sub="Answers use only your own numbers." />
+      <div className="ask-chips">
+        {["Latest LDL", "What does HbA1c mean?", "What's on my watch list?"].map((q) => (
+          <button key={q} className="ask-chip" onClick={() => setLog((l) => [...l, { q, a: answer(q, results) }])}>{q}</button>
+        ))}
+      </div>
+      <div className="chat">
+        {log.length === 0 && <p className="muted chat-empty">Tap a question above or type your own.</p>}
         {log.map((entry, i) => (
           <div key={i} className="chat-turn">
             <p className="q">{entry.q}</p>
@@ -1157,7 +1194,13 @@ function Settings({
   const [draft, setDraft] = useState<Profile>(profile);
   return (
     <section>
-      <h1>Settings</h1>
+      <div className="page-hero settings-hero">
+        <div className="settings-avatar" aria-hidden="true">{(profile.name.trim()[0] || "?").toUpperCase()}</div>
+        <div>
+          <p className="settings-name">{profile.name || "Your profile"}</p>
+          <p className="page-sub">{user.email}</p>
+        </div>
+      </div>
       <div className="card">
         <h2>Profile</h2>
         <ProfileFields value={draft} onChange={setDraft} />
