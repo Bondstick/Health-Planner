@@ -198,7 +198,7 @@ export function EpicImport({
         <>
           <p className="muted">
             Sign in to MyChart and approve sharing. Your lab results and medications come straight from your health system, and
-            you check them here before anything is saved. Health Planner only reads. It never changes anything in MyChart.
+            you check them here before anything is saved. nofr only reads. It never changes anything in MyChart.
           </p>
           <p className="muted small">Test mode: this connects to {EPIC_SANDBOX.name}, not a real hospital yet.</p>
           {epicClientId ? (

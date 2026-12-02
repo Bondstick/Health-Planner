@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Health Planner</string>
-    <string name="title_activity_main">Health Planner</string>
+    <string name="app_name">nofr</string>
+    <string name="title_activity_main">nofr</string>
     <string name="package_name">com.bondstick.healthplanner</string>
     <string name="custom_url_scheme">com.bondstick.healthplanner</string>
     <!-- Shown by Health Connect when someone taps "Privacy policy" for this app. -->

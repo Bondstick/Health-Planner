@@ -79,5 +79,5 @@ jobs:
           gh release create android-test health-planner-test.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Health Planner Android test app" \
+            --title "nofr Android test app" \
             --notes "Test build from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Not for the Play Store."
