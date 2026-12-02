@@ -43,7 +43,7 @@ describe("wording", () => {
     expect(inSentence("LDL cholesterol")).toBe("LDL cholesterol");
     const g = [r("Glucose", "2025-01-01", 101, 65, 99, "High"), r("Glucose", "2026-01-01", 106, 65, 99, "High")];
     const m = findMarker("Glucose") ?? { name: "Glucose", unit: "mg/dL", referenceLow: 65, referenceHigh: 99, plainNote: "" };
-    expect(doctorQuestions(g, m)[0]).toContain("my latest glucose result");
+    expect(doctorQuestions(g, m)[0]).toContain("My glucose went from 101 to 106");
   });
 
   it("shows friendly dates", () => {

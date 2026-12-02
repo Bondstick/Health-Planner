@@ -223,11 +223,34 @@ export function vitalLines(s: VitalsSummary): string[] {
   return lines;
 }
 
-// Doctor questions when home blood pressure runs high (rules, not AI).
+// Blood pressure card for Doctor visit prep, from the 30-day home average.
+// Bands follow the American Heart Association: no card under 120/80.
+export type BpVisit = { value: string; detail: string; label: string; tone: Tone; questions: string[] };
+
+export function bpVisit(s: VitalsSummary): BpVisit | null {
+  if (!s.bp) return null;
+  const { systolic: sys, diastolic: dia, days } = s.bp;
+  const avgText = `${sys}/${dia}`;
+  const value = avgText;
+  const detail0 = `average of ${days} ${days === 1 ? "day" : "days"}`;
+  const check = "Should I check my home blood pressure cuff against yours?";
+  if (sys < 120 && dia < 80) return null;
+  if (sys >= 140 || dia >= 90)
+    return { value, label: "High", detail: detail0, tone: "out", questions: [`My home readings average ${avgText}, in the high range. What should our next step be?`, check, "How often should I measure, and when should I call you?"] };
+  if (sys >= 130 || dia >= 80) {
+    if (sys < 130 && dia === 80)
+      return {
+        value,
+        label: "Bottom number at 80",
+        detail: "edge of normal",
+        tone: "watch",
+        questions: [`My top number is ${sys < 120 ? "normal" : sys <= 121 ? "right at the 120 line" : "a little high"}, but my bottom number averages 80. Is that worth watching, or is it fine for me?`, check],
+      };
+    return { value, label: "Stage 1 range", detail: detail0, tone: "watch", questions: [`My home readings average ${avgText}, in the stage 1 range. Should we start with lifestyle changes, or talk about medication?`, check] };
+  }
+  return { value, label: "Elevated", detail: detail0, tone: "watch", questions: [`My home readings average ${avgText}, a little above normal. What would help keep it from rising?`, check] };
+}
+
 export function bpQuestions(s: VitalsSummary): string[] {
-  if (!s.bp || (s.bp.systolic < 130 && s.bp.diastolic < 80)) return [];
-  return [
-    `My home readings average ${s.bp.systolic}/${s.bp.diastolic}. Is that high enough to act on, or should I keep tracking?`,
-    "Should I check my home blood pressure cuff against yours?",
-  ];
+  return bpVisit(s)?.questions ?? [];
 }

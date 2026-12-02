@@ -44,7 +44,7 @@ import { MedicationsCard, type MedicationsState } from "./Medications";
 import { WearablesCard, useWearables, type WearablesState } from "./Wearables";
 import { WearableTrends } from "./WearableTrends";
 import { VisitVitalsCard, VitalsCard, type VitalsState } from "./Vitals";
-import { bpQuestions, hasVitals, kgToLb, mergeVitals, vitalLines, vitalsSummary, type VitalReading, type VitalsSummary } from "./lib/vitals";
+import { bpVisit, hasVitals, kgToLb, mergeVitals, vitalLines, vitalsSummary, type VitalReading, type VitalsSummary } from "./lib/vitals";
 
 // Key metrics whose trend charts show habit-change markers.
 const HABIT_MARKER_METRICS = new Set(MARKERS.map((m) => m.name));
@@ -359,7 +359,7 @@ export default function App({
       <nav className="bottom-nav" aria-label="Main">
         <NavButton label="Home" icon="home" active={tab === "home"} onClick={() => { go("home"); setOpenMarker(null); }} />
         <NavButton label={ADD_PAGE} icon="data" active={tab === "add"} onClick={() => go("add")} />
-        <NavButton label="Visit prep" icon="visit" active={tab === "visit"} onClick={() => go("visit")} />
+        <NavButton label="Visit prep" short="Visit" icon="visit" active={tab === "visit"} onClick={() => go("visit")} />
         <NavButton label="Ask" icon="ask" active={tab === "ask"} onClick={() => go("ask")} />
         <NavButton label="Settings" icon="settings" active={tab === "settings"} onClick={() => go("settings")} />
       </nav>
@@ -394,11 +394,18 @@ function WatchStrip({ flags, onOpen }: { flags: { markerName: string; reason: st
   );
 }
 
-function NavButton({ label, icon, active, onClick }: { label: string; icon: NavIconName; active: boolean; onClick: () => void }) {
+function NavButton({ label, short, icon, active, onClick }: { label: string; short?: string; icon: NavIconName; active: boolean; onClick: () => void }) {
   return (
     <button className={active ? "nav-btn active" : "nav-btn"} onClick={onClick} aria-current={active ? "page" : undefined}>
       <span className="nav-pill"><NavIcon name={icon} /></span>
-      <span className="nav-label">{label}</span>
+      {short ? (
+        <span className="nav-label">
+          <span className="nav-short">{short}</span>
+          <span className="nav-long">{label}</span>
+        </span>
+      ) : (
+        <span className="nav-label">{label}</span>
+      )}
     </button>
   );
 }
@@ -1302,6 +1309,8 @@ function VisitSummary({
   );
 }
 
+const VISIT_SUB = "What changed, what to ask, and what you're taking, all on one page.";
+
 function VisitPrep({
   results,
   medications,
@@ -1315,15 +1324,23 @@ function VisitPrep({
   vitals: VitalsSummary;
   heightCm: number | null;
 }) {
-  // Blood pressure is listed like a flagged lab when home readings run high.
-  const bpAsk = bpQuestions(vitals);
-  const items: { name: string; questions: string[] }[] = [
-    ...(bpAsk.length ? [{ name: "Blood pressure", questions: bpAsk }] : []),
-    ...visitPrepItems(results).map((i) => ({ name: i.marker.name, questions: i.questions })),
+  // Blood pressure is listed like a flagged lab when the home average is above normal.
+  const bp = bpVisit(vitals);
+  const items: { name: string; value: string; unit: string; reason: { label: string; detail: string; tone: string }; questions: string[] }[] = [
+    ...(bp ? [{ name: "Blood pressure", value: bp.value, unit: "avg 30 days", reason: bp, questions: bp.questions }] : []),
+    ...visitPrepItems(results).map((i) => ({
+      name: i.marker.name,
+      value: formatValue(i.latest.value, historyFor(results, i.marker.name)),
+      unit: i.latest.unit,
+      reason: i.reason,
+      questions: i.questions,
+    })),
   ];
   const vitalCount = [vitals.bp, vitals.weight, vitals.bmi, vitals.rhr].filter((v) => v !== null).length;
+  const questionCount = items.reduce((n, i) => n + i.questions.length, 0);
+  const reasonText = (r: { label: string; detail: string }) => (r.detail ? `${r.label}, ${r.detail}` : r.label);
   const text = items
-    .map((i) => `${i.name}:\n${i.questions.map((q) => `- ${q}`).join("\n")}`)
+    .map((i) => `${i.name} (${i.value} ${i.unit}; ${reasonText(i.reason)}):\n${i.questions.map((q) => `- ${q}`).join("\n")}`)
     .join("\n\n");
   const [copied, setCopied] = useState(false);
   // Printing shows every question, including the folded ones.
@@ -1336,7 +1353,7 @@ function VisitPrep({
   if (results.length === 0) {
     return (
       <section>
-        <PageHero title="Visit prep" sub="Everything to bring to your next appointment." />
+        <PageHero title="Doctor visit prep" sub={VISIT_SUB} />
         {hasVitals(vitals) && <VisitVitalsCard summary={vitals} heightCm={heightCm} />}
         <div className="card"><p className="muted">No lab results yet. Import a lab report in {ADD_PAGE} to get questions for your doctor.</p></div>
       </section>
@@ -1345,9 +1362,9 @@ function VisitPrep({
 
   return (
     <section>
-      <PageHero title="Visit prep" sub="Everything to bring to your next appointment.">
+      <PageHero title="Doctor visit prep" sub={VISIT_SUB}>
         <div className="hero-pills">
-          <span className="hero-pill glass">{items.length} to discuss</span>
+          <span className="hero-pill glass">{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
           <span className="hero-pill glass">{medications.meds.length} {medications.meds.length === 1 ? "medication" : "medications"}</span>
           {vitalCount > 0 && <span className="hero-pill glass">{vitalCount} {vitalCount === 1 ? "vital" : "vitals"}</span>}
         </div>
@@ -1362,11 +1379,22 @@ function VisitPrep({
         habitSnapshots={habits.snapshots}
         vitals={vitalLines(vitals)}
         questions={items.flatMap((i) => i.questions)} />
+      <div className="section-head visit-head">
+        <h2 className="section-title">Questions for your doctor</h2>
+        {items.length > 0 && <span className="muted">{items.length} {items.length === 1 ? "topic" : "topics"}</span>}
+      </div>
       {items.length === 0 && <p>Nothing is flagged right now. Everything is in range.</p>}
       {items.map((i) => (
         <div className="card visit-item" key={i.name}>
-          <h2>{i.name}</h2>
-          <p className="visit-ask">Ask your doctor</p>
+          <div className="visit-top">
+            <h2>{i.name}</h2>
+            <span className="visit-val">{i.value}<small>{i.unit}</small></span>
+          </div>
+          <p className={`visit-reason ${i.reason.tone}`}>
+            <i aria-hidden="true" />
+            <b>{i.reason.label}</b>
+            {i.reason.detail && <span> · {i.reason.detail}</span>}
+          </p>
           <p className="visit-q">{i.questions[0]}</p>
           {i.questions.length > 1 && (
             <details className="visit-more">
