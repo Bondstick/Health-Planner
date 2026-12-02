@@ -2,6 +2,9 @@ import { allMarkers, findMarker } from "./markers";
 import { trajectory } from "./trends";
 import type { Marker, Result, Status } from "./types";
 
+export { decimalsFor, formatValue } from "./format";
+import { formatValue } from "./format";
+
 // Results for one marker, oldest first, one per report date.
 export function historyFor(results: Result[], markerName: string): Result[] {
   return results
@@ -50,7 +53,48 @@ export function trendArrow(history: Result[]): "up" | "down" | "flat" {
   return "flat";
 }
 
-// Radar: 3+ results that moved the same direction each time, and latest is near a limit.
+// Marker names inside a sentence: "my glucose", "my vitamin D", but "my HbA1c"
+// and "my LDL cholesterol" keep their capitals.
+export function inSentence(name: string): string {
+  const [first, ...rest] = name.split(" ");
+  return /^[A-Z][a-z]+$/.test(first) ? [first.toLowerCase(), ...rest].join(" ") : name;
+}
+
+// The limit the latest value is closest to, so the wording matches the number.
+function nearestEdge(r: Result): "upper" | "lower" {
+  const { referenceLow: lo, referenceHigh: hi } = r;
+  if (lo !== null && hi !== null) return r.value > (lo + hi) / 2 ? "upper" : "lower";
+  return hi !== null ? "upper" : "lower";
+}
+
+// True when the last two results moved away from the nearest limit (getting better).
+export function movingAwayFromLimit(history: Result[]): boolean {
+  if (history.length < 2) return false;
+  const last = history[history.length - 1];
+  const prev = history[history.length - 2];
+  const edge = nearestEdge(last);
+  return edge === "upper" ? last.value < prev.value : last.value > prev.value;
+}
+
+// Is the change since the first result healthy? "improving" when the value moved
+// away from its nearest limit (or back toward the middle of the range), "worsening"
+// when it moved toward or past it. Without a range we can't tell, so "unknown".
+export type TrendQuality = "improving" | "worsening" | "stable" | "unknown";
+
+export function trendQuality(history: Result[]): TrendQuality {
+  if (history.length < 2) return "unknown";
+  const first = history[0];
+  const last = history[history.length - 1];
+  if (last.value === first.value) return "stable";
+  if (last.referenceLow === null && last.referenceHigh === null) return "unknown";
+  const edge = nearestEdge(last);
+  const rising = last.value > first.value;
+  return (edge === "upper") === rising ? "worsening" : "improving";
+}
+
+// Watch list: 3+ results moving the same way, latest near or past a limit, and
+// heading TOWARD that limit. A marker that is improving (for example LDL falling
+// back under its upper limit) is never on the watch list.
 export type RadarFlag = { markerName: string; reason: string };
 
 export function radarFlags(results: Result[]): RadarFlag[] {
@@ -66,12 +110,8 @@ export function radarFlags(results: Result[]): RadarFlag[] {
     const latestResult = h[h.length - 1];
     const s = resultStatus(latestResult);
     if (s === "In range") continue;
-    // Name the limit the latest value is closest to, so the wording matches the number.
-    const { referenceLow: lo, referenceHigh: hi } = latestResult;
-    const edge =
-      lo !== null && hi !== null
-        ? latestResult.value > (lo + hi) / 2 ? "upper" : "lower"
-        : hi !== null ? "upper" : "lower";
+    const edge = nearestEdge(latestResult);
+    if ((edge === "upper" && !rising) || (edge === "lower" && !falling)) continue;
     flags.push({
       markerName: m.name,
       reason: `${m.name}: ${rising ? "rising" : "falling"}, near ${edge} limit`,
@@ -95,7 +135,7 @@ export function explain(results: Result[], m: Marker): string {
       : s === "Near edge"
         ? "close to the edge of the lab's normal range"
         : "outside the lab's normal range";
-  return `Your latest ${m.name} is ${last.value} ${last.unit}, ${statusText}. Over ${h.length} reports it is ${direction} than when it started. ${m.plainNote}`.trim();
+  return `Your latest ${inSentence(m.name)} is ${formatValue(last.value, h)} ${last.unit}, ${statusText}. Over ${h.length} reports it is ${direction} than when it started. ${m.plainNote}`.trim();
 }
 
 // Three doctor questions, chosen from the status and trend (rules, not AI).
@@ -105,12 +145,13 @@ export function doctorQuestions(results: Result[], m: Marker): string[] {
   const last = h[h.length - 1];
   const s = resultStatus(last);
   const trend = trendArrow(h);
+  const n = inSentence(m.name);
   const qs: string[] = [];
-  if (s !== "In range") qs.push(`What does my latest ${m.name} result mean for me?`);
-  if (trend === "up") qs.push(`Why has my ${m.name} been rising, and what could help?`);
-  if (trend === "down") qs.push(`Why has my ${m.name} been falling, and should I check it again?`);
-  qs.push(`When should I repeat the ${m.name} test?`);
-  qs.push(`Is my ${m.name} in the range you'd like to see for me?`);
+  if (s !== "In range") qs.push(`What does my latest ${n} result mean for me?`);
+  if (trend === "up") qs.push(`Why has my ${n} been rising, and what could help?`);
+  if (trend === "down") qs.push(`Why has my ${n} been falling, and should I check it again?`);
+  qs.push(`When should I repeat the ${n} test?`);
+  qs.push(`Is my ${n} in the range you'd like to see for me?`);
   return qs.slice(0, 3);
 }
 
@@ -120,7 +161,11 @@ export function visitPrepItems(results: Result[]): { marker: Marker; questions: 
     const last = latest(results, m.name);
     if (!last) return [];
     const s = resultStatus(last);
-    const flagged = s !== "In range" || flags.some((f) => f.markerName === m.name);
+    // Out of range, on the watch list, or near a limit and not getting better.
+    const flagged =
+      s === "Out of range" ||
+      flags.some((f) => f.markerName === m.name) ||
+      (s === "Near edge" && !movingAwayFromLimit(historyFor(results, m.name)));
     return flagged ? [{ marker: m, questions: doctorQuestions(results, m) }] : [];
   });
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aiFetch } from "./lib/aiFetch";
 import { ImportReview } from "./ImportReview";
 import { readPdfFile } from "./lib/pdfBrowser";
@@ -23,12 +23,27 @@ export function PdfImport({
   existing,
   onSave,
   personName,
+  autoPick = false,
 }: {
+  autoPick?: boolean; // open the file picker right away (from Home's "Import a PDF")
   existing: Result[];
   onSave: (rows: Result[]) => void;
   personName: string; // taken out of any text sent to the AI
 }) {
   const [state, setState] = useState<State>({ step: "idle" });
+  const cardRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!autoPick) return;
+    cardRef.current?.scrollIntoView?.({ block: "start" });
+    // Still inside the tap on Home, so the browser allows opening the picker.
+    // If it refuses, the card is in view with its Choose PDF button.
+    try {
+      inputRef.current?.click();
+    } catch {
+      // ignore
+    }
+  }, [autoPick]);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -79,14 +94,14 @@ export function PdfImport({
   }
 
   return (
-    <div className="card report-card">
+    <div className="card report-card" ref={cardRef}>
       <h2>Import a lab report PDF</h2>
       {(state.step === "idle" || state.step === "error") && (
         <>
           <p className="muted">Pick a PDF from your clinic's patient portal. "Result Trends" reports are read on this device, and nothing is sent anywhere.</p>
           <label className="btn file-btn">
             Choose PDF
-            <input type="file" accept="application/pdf,.pdf" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+            <input ref={inputRef} type="file" accept="application/pdf,.pdf" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
           {state.step === "error" && <p className="muted">{state.message}</p>}
         </>

@@ -1,4 +1,5 @@
 import type { Marker, Result } from "./types";
+import { formatValue } from "./format";
 
 // Trends are calculated here, from the stored numbers. No AI is used for these figures.
 
@@ -26,10 +27,10 @@ export function trajectory(history: Result[], m: Marker): string | null {
   const perYear = round1(change / years);
   const direction = change > 0 ? "rose" : change < 0 ? "fell" : "held steady";
   if (change === 0) {
-    return `${m.name} has held steady at ${last.value} ${m.unit} over the last ${Math.round(years)} years.`;
+    return `${m.name} has held steady at ${formatValue(last.value, history)} ${m.unit} over the last ${Math.round(years)} years.`;
   }
   const sign = change > 0 ? "+" : "";
-  return `${m.name} ${direction} from ${first.value} to ${last.value} ${m.unit} over the last ${Math.round(years)} years (${sign}${change}, about ${sign}${perYear} per year).`;
+  return `${m.name} ${direction} from ${formatValue(first.value, history)} to ${formatValue(last.value, history)} ${m.unit} over the last ${Math.round(years)} years (${sign}${change}, about ${sign}${perYear} per year).`;
 }
 
 // Pearson correlation between two equal-length lists.

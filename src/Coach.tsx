@@ -14,6 +14,7 @@ import {
   spokenLines,
   type CoachBrief,
 } from "./lib/coach";
+import { friendlyDate } from "./lib/dates";
 
 const SPARK = "M12 0C12.6 6.2 17.8 11.4 24 12C17.8 12.6 12.6 17.8 12 24C11.4 17.8 6.2 12.6 0 12C6.2 11.4 11.4 6.2 12 0Z";
 
@@ -28,8 +29,7 @@ function Spark({ size = 16 }: { size?: number }) {
 const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
 function shortDay(iso: string): string {
-  const d = new Date(iso + "T00:00:00");
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return friendlyDate(iso);
 }
 
 export function CoachButton({
@@ -44,13 +44,22 @@ export function CoachButton({
   onVisitPrep: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Full "Coach me" at the top of Home; a small round button once you scroll,
+  // so it covers as little of the cards as possible.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 120);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   if (results.length === 0) return null;
   return (
     <>
       <div className="coach-fab-dock">
-        <button className="coach-fab" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <button className={compact ? "coach-fab compact" : "coach-fab"} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Coach me">
           <Spark size={18} />
-          Coach me
+          <span className="coach-fab-label">Coach me</span>
         </button>
       </div>
       {open && (
@@ -221,7 +230,7 @@ function CoachSheet({
         ) : !brief ? (
           <div className="coach-error">
             <h2 id="coach-title">Your coach brief</h2>
-            <p className="muted">Couldn't write a brief right now. {err}</p>
+            <p className="muted">{err}</p>
             <button className="btn" onClick={generate}>Try again</button>
           </div>
         ) : (

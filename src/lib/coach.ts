@@ -57,10 +57,21 @@ export function readCachedBrief(key: string): CoachBrief | null {
 }
 
 export async function fetchBrief(markers: MarkerSummary[], lifestyle: string[], key: string, vitals: string[] = []): Promise<CoachBrief> {
-  const res = await aiFetch("/api/coach", { markers, lifestyle, vitals });
+  const sorry = "Couldn't write your brief right now. Please try again in a minute.";
+  let res: Response;
+  try {
+    res = await aiFetch("/api/coach", { markers, lifestyle, vitals });
+  } catch {
+    throw new Error(sorry);
+  }
   const data = await res.json().catch(() => ({}));
   const brief = res.ok ? parseBrief(data.brief) : null;
-  if (!brief) throw new Error(data.error || "Could not write a brief");
+  if (!brief) {
+    // One clear sentence for the person. The daily-limit reply already says what to do.
+    throw new Error(
+      res.status === 429 && data.error ? data.error : sorry,
+    );
+  }
   try {
     localStorage.setItem(key, JSON.stringify(brief));
   } catch {

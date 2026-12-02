@@ -1,6 +1,7 @@
 import { allMarkers, MARKERS } from "./markers";
 import { explain, latest, optimalLabel, radarFlags, resultStatus } from "./analysis";
 import type { Marker, Result } from "./types";
+import { friendlyDate } from "./dates";
 
 // Rule-based chatbot. It answers only from the user's own stored results.
 // No AI service or API key is used.
@@ -54,7 +55,7 @@ export function answer(question: string, results: Result[]): string {
     if (/optimal|ideal|good|healthy|normal|range/.test(q)) {
       const s = resultStatus(last);
       const opt = optimalLabel(last.value, named);
-      return `${named.name}: ${last.value} ${last.unit} (${last.reportDate})\nLab range: ${s}` +
+      return `${named.name}: ${last.value} ${last.unit} (${friendlyDate(last.reportDate)})\nLab range: ${s}` +
         (opt ? `\nOptimal (placeholder): ${opt.replace(" optimal range", "")}` : "");
     }
 
@@ -65,7 +66,7 @@ export function answer(question: string, results: Result[]): string {
 
     // Default: latest value and status
     const s = resultStatus(last);
-    return `Your latest ${named.name} is ${last.value} ${last.unit} on ${last.reportDate} (${s.toLowerCase()}).`;
+    return `Your latest ${named.name} is ${last.value} ${last.unit} on ${friendlyDate(last.reportDate)} (${s.toLowerCase()}).`;
   }
 
   // Latest of everything
@@ -73,7 +74,7 @@ export function answer(question: string, results: Result[]): string {
     return allMarkers(results).map((m) => {
       const last = latest(results, m.name);
       if (!last) return null;
-      return `${m.name}: ${last.value} ${last.unit} (${last.reportDate})`;
+      return `${m.name}: ${last.value} ${last.unit} (${friendlyDate(last.reportDate)})`;
     })
       .filter(Boolean)
       .join("\n");

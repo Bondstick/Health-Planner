@@ -15,6 +15,7 @@ import {
 } from "./lib/healthConnect";
 import { todayIso } from "./lib/lifestyle";
 import { latestDay, wearableLines, type WearableDay } from "./lib/wearables";
+import { friendlyDate } from "./lib/dates";
 
 export type WearablesState = {
   days: WearableDay[];
@@ -190,7 +191,7 @@ export function WearablesCard({ state }: { state: WearablesState }) {
       )}
       {status === "ready" && latest && (
         <>
-          <p className="muted small">Latest day, {latest.date}</p>
+          <p className="muted small">Latest day, {friendlyDate(latest.date)}</p>
           <ul className="habit-list">{wearableLines(latest).map((l) => <li key={l}>{l}</li>)}</ul>
           <p className="muted small">{count} {count === 1 ? "day" : "days"} saved from your phone.</p>
         </>
