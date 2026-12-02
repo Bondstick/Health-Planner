@@ -49,6 +49,7 @@ import { MarkerExplain } from "./MarkerExplain";
 import { hasEpicReturn } from "./lib/epic";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 import { Logo } from "./Logo";
+import { CoachButton } from "./Coach";
 
 type Tab = "home" | "add" | "visit" | "ask" | "settings";
 
@@ -263,6 +264,10 @@ export default function App({
           />
         )}
       </main>
+
+      {tab === "home" && !openMarker && (
+        <CoachButton results={results} habitSnapshots={habitSnaps} onVisitPrep={() => go("visit")} />
+      )}
 
       <nav className="bottom-nav" aria-label="Main">
         <NavButton label="Home" active={tab === "home"} onClick={() => { go("home"); setOpenMarker(null); }} />
