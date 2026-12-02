@@ -159,7 +159,7 @@ export function wearableLines(d: WearableDay): string[] {
   if (d.sleepMinutes !== null) lines.push(`Sleep: ${Math.floor(d.sleepMinutes / 60)} h ${d.sleepMinutes % 60} min`);
   if (d.restingHr !== null) lines.push(`Resting heart rate: ${d.restingHr} bpm`);
   if (d.hrvMs !== null) lines.push(`HRV: ${d.hrvMs} ms`);
-  if (d.weightKg !== null) lines.push(`Weight: ${d.weightKg} kg`);
+  if (d.weightKg !== null) lines.push(`Weight: ${(Math.round((d.weightKg / 0.45359237) * 10) / 10).toFixed(1)} lb`);
   if (d.bpSystolic !== null && d.bpDiastolic !== null) lines.push(`Blood pressure: ${d.bpSystolic}/${d.bpDiastolic}`);
   if (d.glucoseMgDl !== null) lines.push(`Glucose: ${d.glucoseMgDl} mg/dL`);
   return lines;

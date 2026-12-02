@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Each user can read and write only their own profile, results, medications, habits and wearable summaries.
+// Each user can read and write only their own profile, results, medications, habits, wearable summaries and vitals.
 // Everything else is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -11,10 +11,13 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['name', 'dob', 'gender', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'dob', 'gender', 'heightCm', 'updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.dob is string && request.resource.data.dob.size() <= 10
-        && request.resource.data.gender is string && request.resource.data.gender.size() <= 40;
+        && request.resource.data.gender is string && request.resource.data.gender.size() <= 40
+        && (request.resource.data.get('heightCm', null) == null
+            || ((request.resource.data.heightCm is int || request.resource.data.heightCm is float)
+                && request.resource.data.heightCm >= 50 && request.resource.data.heightCm <= 260));
 
       match /results/{resultId} {
         allow read, delete: if isOwner(uid);
@@ -92,6 +95,25 @@ service cloud.firestore {
           && optNum(request.resource.data.get('bpDiastolic', null), 250)
           && optNum(request.resource.data.get('glucoseMgDl', null), 1000)
           && request.resource.data.get('source', '') in ['', 'health-connect'];
+      }
+
+      // Blood pressure, weight and resting heart rate readings the user typed in.
+      match /vitals/{vitalId} {
+        function optNum(v, lo, hi) {
+          return v == null || ((v is int || v is float) && v >= lo && v <= hi);
+        }
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['type', 'date', 'time', 'systolic', 'diastolic', 'pulse',
+               'weightKg', 'bpm', 'savedAt'])
+          && request.resource.data.type in ['bp', 'weight', 'rhr']
+          && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.get('time', '') is string && request.resource.data.get('time', '').size() <= 5
+          && optNum(request.resource.data.get('systolic', null), 60, 260)
+          && optNum(request.resource.data.get('diastolic', null), 30, 160)
+          && optNum(request.resource.data.get('pulse', null), 25, 250)
+          && optNum(request.resource.data.get('weightKg', null), 19, 500)
+          && optNum(request.resource.data.get('bpm', null), 25, 250);
       }
     }
   }
