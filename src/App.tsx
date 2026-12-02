@@ -378,10 +378,31 @@ function Home({
           <div><b>{markerCount}</b><span>{markerCount === 1 ? "marker" : "markers"}</span></div>
         </div>
         {flags.length > 0 ? (
-          <button className="home-alert" onClick={() => onOpen(flags[0].markerName)}>
-            <i aria-hidden="true">!</i>
-            <span><b>{flags.length} to watch.</b> {flags[0].reason}</span>
-          </button>
+          <div className="hero-watch">
+            <p className="hero-watch-head">
+              <span>Watch list</span>
+              <b>{flags.length}</b>
+            </p>
+            {flags.map((f) => {
+              const h = historyFor(results, f.markerName);
+              const last = h[h.length - 1];
+              const note = f.reason.split(": ").slice(1).join(": ");
+              const rising = note.startsWith("rising");
+              return (
+                <button key={f.markerName} className="hero-watch-row" onClick={() => onOpen(f.markerName)}>
+                  <i className={`status-dot ${badgeClass(resultStatus(last))}`} aria-hidden="true" />
+                  <span className="hw-text">
+                    <b>{f.markerName}</b>
+                    <small>{rising ? "↑" : "↓"} {note.replace(/^(rising|falling), /, "")}</small>
+                  </span>
+                  <span className="hw-val">
+                    {last.value} <small>{last.unit}</small>
+                  </span>
+                  <span className="hw-chev" aria-hidden="true">›</span>
+                </button>
+              );
+            })}
+          </div>
         ) : (
           <p className="home-alert ok">
             <i aria-hidden="true">✓</i>
@@ -429,17 +450,6 @@ function Home({
           );
         })}
       </div>
-
-      {flags.length > 1 && (
-        <div className="card watch">
-          <h2>Watch list</h2>
-          {flags.map((f) => (
-            <button key={f.markerName} className="watch-item" onClick={() => onOpen(f.markerName)}>
-              {f.reason}
-            </button>
-          ))}
-        </div>
-      )}
 
       <WearableTrends days={wearableDays} />
 
