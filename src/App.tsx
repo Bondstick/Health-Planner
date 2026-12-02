@@ -775,7 +775,7 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
   }
 
   return (
-    <div className="card report-card">
+    <div className="card report-card ai-card">
       <h2>Import a lab report from text</h2>
       {questions.length === 0 && !ready && (
         <>
