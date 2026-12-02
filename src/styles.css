@@ -723,3 +723,24 @@ body.sheet-open { overflow: hidden; }
   /* Reading pages keep a comfortable line length. */
   .content > section > :not(.page-hero):not(.home-hero):not(.home-cols):not(.marker-cols) { max-width: 880px; }
 }
+
+/* Compact Key metrics tiles (phone): chart beside the value, chip + "since" on one line. */
+.metric-mid { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.metric-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.metric-meta .trend-chip { margin-top: 0; }
+.metric-since { font-size: 11px; color: #6b7785; white-space: nowrap; }
+.metric-meta .trend-chip { font-size: 11px; padding: 2px 7px; gap: 3px; }
+.sparkline.spark-mini { width: 64px; flex: none; margin: 0; }
+.sparkline.spark-wide { display: none; }
+@media (max-width: 1023px) {
+  .metric-grid { gap: 8px; }
+  .metric-card { padding: 10px 11px; }
+  .metric-card .metric-text { gap: 3px; }
+  .metric-card .metric-value { white-space: nowrap; font-size: 21px; }
+}
+@media (max-width: 359px) { .metric-since { display: none; } }
+@media (min-width: 1024px) {
+  .metric-mid { display: block; }
+  .sparkline.spark-mini, .metric-since { display: none; }
+  .sparkline.spark-wide { display: block; }
+}

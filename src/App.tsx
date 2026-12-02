@@ -543,22 +543,29 @@ function Home({
                   {m.name}
                   <i className={`status-dot ${badgeClass(s)}`} aria-label={s} />
                 </span>
-                <span className="metric-value">
-                  {formatValue(last.value, h)} <small>{last.unit}</small>
+                <span className="metric-mid">
+                  <span className="metric-value">
+                    {formatValue(last.value, h)} <small>{last.unit}</small>
+                  </span>
+                  <Sparkline points={h} tone={badgeClass(s)} w={64} h={30} className="spark-mini" />
                 </span>
-                <Sparkline points={h} tone={badgeClass(s)} />
+                <Sparkline points={h} tone={badgeClass(s)} className="spark-wide" />
                 {(() => {
                   const q = trendQuality(h);
                   const arrow = dir === "Rising" ? "↑" : "↓";
+                  const since = first.reportDate.slice(0, 4);
                   if (q === "improving" || q === "worsening")
                     return (
-                      <span className={`trend-chip ${q}`} title={`${dir} since ${first.reportDate.slice(0, 4)}`}>
-                        {arrow} {q === "improving" ? "Improving" : "Worsening"}
+                      <span className="metric-meta">
+                        <span className={`trend-chip ${q}`} title={`${dir} since ${since}`}>
+                          {arrow} {q === "improving" ? "Improving" : "Worsening"}
+                        </span>
+                        <span className="metric-since">since {since}</span>
                       </span>
                     );
                   return (
                     <span className="metric-trend">
-                      {dir === "Stable" ? "→ Stable" : `${arrow} ${dir} since ${first.reportDate.slice(0, 4)}`}
+                      {dir === "Stable" ? "→ Stable" : `${arrow} ${dir} since ${since}`}
                     </span>
                   );
                 })()}
@@ -589,8 +596,8 @@ function formatDay(iso: string): string {
 }
 
 // Small trend line for a metric card, with the latest normal range as a band behind it.
-function Sparkline({ points, tone }: { points: Result[]; tone: string }) {
-  const W = 150, H = 34, pad = 4;
+function Sparkline({ points, tone, w = 150, h = 34, className = "" }: { points: Result[]; tone: string; w?: number; h?: number; className?: string }) {
+  const W = w, H = h, pad = 4;
   const last = points[points.length - 1];
   const vals = points.map((p) => p.value);
   const lo = Math.min(...vals, last.referenceLow ?? Infinity);
@@ -602,7 +609,7 @@ function Sparkline({ points, tone }: { points: Result[]; tone: string }) {
   const bandBottom = y(last.referenceLow ?? lo);
   const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
   return (
-    <svg className={`sparkline ${tone}`} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+    <svg className={`sparkline ${tone} ${className}`.trim()} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       {(last.referenceLow !== null || last.referenceHigh !== null) && (
         <rect className="spark-band" x="0" y={bandTop} width={W} height={Math.max(bandBottom - bandTop, 2)} rx="4" />
       )}
