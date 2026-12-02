@@ -476,3 +476,10 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .chart-wrap .chart-legend .swatch.limit { border-top-color: #36c28a; }
 .chart-wrap .chart-legend .swatch.optl { border-top-color: #7fe0b6; }
 .chart-wrap .chart-legend .swatch.dots { background: #ff8a6b; }
+
+/* Home: compact watch list inside the navy header */
+.wl-caption { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 13.5px; }
+.wl-caption > span { width: 100%; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9fb3cb; }
+.wl-caption button { min-height: 0; margin: 0; padding: 0; background: none; border: 0; font: inherit; font-weight: 650; color: #fff; cursor: pointer; }
+.wl-caption button em { font-style: normal; color: #f2c96d; }
+.wl-caption button + button::before { content: "·"; color: #5f7896; margin-right: 12px; }

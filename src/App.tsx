@@ -294,6 +294,19 @@ function PageHero({ title, accent, sub, children }: { title: string; accent?: st
   );
 }
 
+function WatchStrip({ flags, onOpen }: { flags: { markerName: string; reason: string }[]; onOpen: (name: string) => void }) {
+  return (
+    <p className="wl-caption">
+      <span>Heading toward a limit</span>
+      {flags.map((f) => (
+        <button key={f.markerName} onClick={() => onOpen(f.markerName)}>
+          {f.markerName} <em aria-label={f.reason.includes(": rising") ? "rising" : "falling"}>{f.reason.includes(": rising") ? "↑" : "↓"}</em>
+        </button>
+      ))}
+    </p>
+  );
+}
+
 function NavButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button className={active ? "nav-btn active" : "nav-btn"} onClick={onClick}>
@@ -378,10 +391,7 @@ function Home({
           <div><b>{markerCount}</b><span>{markerCount === 1 ? "marker" : "markers"}</span></div>
         </div>
         {flags.length > 0 ? (
-          <button className="home-alert" onClick={() => onOpen(flags[0].markerName)}>
-            <i aria-hidden="true">!</i>
-            <span><b>{flags.length} to watch.</b> {flags[0].reason}</span>
-          </button>
+          <WatchStrip flags={flags} onOpen={onOpen} />
         ) : (
           <p className="home-alert ok">
             <i aria-hidden="true">✓</i>
@@ -429,17 +439,6 @@ function Home({
           );
         })}
       </div>
-
-      {flags.length > 1 && (
-        <div className="card watch">
-          <h2>Watch list</h2>
-          {flags.map((f) => (
-            <button key={f.markerName} className="watch-item" onClick={() => onOpen(f.markerName)}>
-              {f.reason}
-            </button>
-          ))}
-        </div>
-      )}
 
       <WearableTrends days={wearableDays} />
 
