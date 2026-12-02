@@ -37,7 +37,7 @@ describe("trend chart", () => {
     const html = render();
     const svg = html.slice(0, html.indexOf("</svg>"));
     expect(svg).not.toMatch(/Normal range/);
-    expect(html).toContain("Normal range 20–100 ng/mL, from your latest report that printed one (2026-11-14)");
+    expect(html).toContain("Normal 20–100 ng/mL");
     expect(html).toContain("Older reports printed 30–100, 30–80");
     expect(html).toContain("a general guide, not from your lab");
   });
@@ -54,7 +54,7 @@ describe("trend chart", () => {
   it("colours each dot by its own report and shows that report's range in the tooltip", () => {
     const html = render();
     expect(html.match(/class="dot out"/g)).toHaveLength(4);
-    expect(html).toContain("2023-12-01: 17.4 ng/mL, normal range on this report 30–80 (Low)");
+    expect(html).toContain("Dec 1, 2023: 17.4 ng/mL, normal range on this report 30–80 (Low)");
   });
 
   it("draws one dashed limit at the high end for a range like LDL's ≤99", () => {
@@ -67,6 +67,6 @@ describe("trend chart", () => {
     const html = renderToStaticMarkup(createElement(Chart, { history: ldl, changes: [], optLow: null, optHigh: null, unit: "mg/dL" }));
     expect(html.match(/class="limit-line"/g)).toHaveLength(1);
     expect(html).toMatch(/High limit<\/title>99/);
-    expect(html).toContain("Normal range ≤99 mg/dL");
+    expect(html).toContain("Normal ≤99 mg/dL");
   });
 });

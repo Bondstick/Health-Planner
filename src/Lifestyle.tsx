@@ -13,6 +13,7 @@ import {
   type HabitsForm,
   type Smoking,
 } from "./lib/lifestyle";
+import { friendlyDate } from "./lib/dates";
 
 export type HabitsState = {
   snapshots: HabitSnapshot[];
@@ -41,7 +42,7 @@ export function LifestyleCard({ state, readOnly = false }: { state: HabitsState;
           latest ? (
             <>
               <ul className="habit-list">{habitLines(latest).map((l) => <li key={l}>{l}</li>)}</ul>
-              <p className="muted small">Updated {latest.date}</p>
+              <p className="muted small">Updated {friendlyDate(latest.date)}</p>
             </>
           ) : (
             <p className="muted">No habits added yet.</p>
@@ -121,7 +122,7 @@ function HabitsFormView({
       <button className="btn full" type="submit" disabled={busy}>{busy ? "Saving…" : "Save habits"}</button>
       {latest && (
         <p className="muted small">
-          Last updated {latest.date}{count > 1 ? ` · ${count} updates saved` : ""}
+          Last updated {friendlyDate(latest.date)}{count > 1 ? ` · ${count} updates saved` : ""}
         </p>
       )}
     </form>

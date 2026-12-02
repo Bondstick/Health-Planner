@@ -19,10 +19,11 @@ import {
   syncCloudResults,
 } from "./lib/cloud";
 import { profileLabel, type Profile } from "./lib/profile";
+import { friendlyDate } from "./lib/dates";
 import { ProfileFields, authErrorText, cleanProfile } from "./Account";
 import type { Marker, Result } from "./lib/types";
 import {
-  explain,
+  formatValue,
   historyFor,
   latest,
   optimalLabel,
@@ -31,7 +32,6 @@ import {
   resultStatus,
   trendArrow,
   visitPrepItems,
-  doctorQuestions,
 } from "./lib/analysis";
 import { answer, DISCLAIMER } from "./lib/chat";
 import { chartReadings, trajectory } from "./lib/trends";
@@ -81,6 +81,8 @@ export default function App({
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const name = profile.name;
   const [notice, setNotice] = useState<string | null>(null);
+  // Home's "Import a PDF" opens My Data with the PDF picker.
+  const [pickPdf, setPickPdf] = useState(false);
 
   // Medications load separately from results, so a problem here never blocks the rest of the app.
   const [meds, setMeds] = useState<Medication[]>([]);
@@ -239,7 +241,9 @@ export default function App({
   // Switching tabs clears the banner, so it can't shift the buttons under a tap.
   function go(next: Tab) {
     setNotice(null);
+    setPickPdf(false);
     setTab(next);
+    window.scrollTo(0, 0);
   }
 
   // Save every change to the user's account. Writes run one after another; if one
@@ -263,7 +267,7 @@ export default function App({
     <div className="app home-dark">
       <header className="top">
         <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }} aria-label="Home"><Logo light /></button>
-        {profileLabel(profile) && <span className="profile-pill">{profileLabel(profile)}</span>}
+        {profile.name.trim() && <span className="profile-pill">{profile.name.trim()}</span>}
       </header>
 
       <main className="content">
@@ -281,7 +285,7 @@ export default function App({
               onBack={() => setOpenMarker(null)}
             />
           ) : (
-            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => go("add")} habits={habits} wearableDays={vitalDays} heightCm={heightCm} hasTyped={vitalReadings.length > 0} />
+            <Home results={results} name={name} profile={profile} medications={medications} onOpen={setOpenMarker} onGoAdd={() => { go("add"); setPickPdf(true); }} habits={habits} wearableDays={vitalDays} heightCm={heightCm} hasTyped={vitalReadings.length > 0} />
           ))}
         {tab === "add" && (
           <AddResults
@@ -293,6 +297,7 @@ export default function App({
             wearables={wearables}
             vitals={vitals}
             weightChangeKg={vitalSummary.weight?.changeKg ?? null}
+            pickPdf={pickPdf}
             onSave={(rows) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
@@ -304,7 +309,11 @@ export default function App({
                   (merged.skipped ? `, skipped ${merged.skipped} already saved.` : ".") +
                   (replaceSample ? " The sample data was removed." : ""),
               );
+              setPickPdf(false);
+              setOpenMarker(null);
               setTab("home");
+              // Open Home at the top, where the new results show.
+              window.scrollTo(0, 0);
             }}
           />
         )}
@@ -505,7 +514,7 @@ function Home({
                   <i className={`status-dot ${badgeClass(s)}`} aria-label={s} />
                 </span>
                 <span className="metric-value">
-                  {last.value} <small>{last.unit}</small>
+                  {formatValue(last.value, h)} <small>{last.unit}</small>
                 </span>
                 <Sparkline points={h} tone={badgeClass(s)} />
                 <span className="metric-trend">
@@ -524,14 +533,13 @@ function Home({
       <MedicationsCard state={medications} readOnly />
       <LifestyleCard state={habits} readOnly />
 
-      <p className="note">Optimal ranges are placeholders. Verify against your lab's report and a clinical source before real use.</p>
+      <p className="note">Optimal ranges are general guides, not from your lab.</p>
     </section>
   );
 }
 
 function formatDay(iso: string): string {
-  const d = new Date(iso + "T00:00:00");
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return friendlyDate(iso);
 }
 
 // Small trend line for a metric card, with the latest normal range as a band behind it.
@@ -620,11 +628,10 @@ function MarkerDetail({
   habitSnapshots: HabitSnapshot[];
   onBack: () => void;
 }) {
-  const [view, setView] = useState<"graph" | "table" | "explain">("graph");
+  const [view, setView] = useState<"graph" | "table">("graph");
   const m = markerFor(name, results);
   const history = historyFor(results, name);
   const last = latest(results, name);
-  const questions = useMemo(() => (m ? doctorQuestions(results, m) : []), [results, m]);
   // Chart: every reading from the last five years, by date, so two tests in one year both show.
   const chartHistory = chartReadings(history);
   // Habit changes inside the charted years, shown on key metrics only.
@@ -643,10 +650,9 @@ function MarkerDetail({
   }
 
   const s = resultStatus(last);
-  const tabs: { id: "graph" | "table" | "explain"; label: string }[] = [
+  const tabs: { id: "graph" | "table"; label: string }[] = [
     { id: "graph", label: "Graph" },
     { id: "table", label: "Table" },
-    { id: "explain", label: "AI Analysis" },
   ];
 
   return (
@@ -657,7 +663,7 @@ function MarkerDetail({
           <span className={`hero-pill ${badgeClass(s)}`}>{s}</span>
         </div>
         <p className="home-hi">{m.name}</p>
-        <p className="marker-value">{last.value} <small>{last.unit}</small></p>
+        <p className="marker-value">{formatValue(last.value, history)} <small>{last.unit}</small></p>
         <p className="page-sub">{formatDay(last.reportDate)}{last.clinicName ? ` · ${last.clinicName}` : ""}</p>
         <div className="tabs" role="tablist">
         {tabs.map((t) => (
@@ -691,12 +697,12 @@ function MarkerDetail({
             <MarkerExplain key={m.name} name={m.name} unit={last.unit} />
           </div>
           <div className="trend-card ai-card">
-            <h2>AI Trend Intelligence</h2>
+            <h2>What's changing</h2>
             <ul>
-              <li><strong>Trajectory:</strong> {traj ?? "Not enough readings in the last three years."}</li>
+              <li><strong>Direction:</strong> {traj ?? "Not enough readings in the last three years."}</li>
               {keyMetric && (
                 <li>
-                  <strong>Correlations:</strong>{" "}
+                  <strong>Habits:</strong>{" "}
                   {links.length === 0 ? (
                     <span className="muted">
                       Not enough data yet. This needs a habit change in My Data with a lab result before and after it.
@@ -716,7 +722,7 @@ function MarkerDetail({
                   <span className="muted small">These show timing, not cause.</span>
                 </li>
               )}
-              <li><strong>Actionable:</strong> <Actionable key={m.name} m={m} points={chartHistory.slice(-20)} facts={[traj, ...changeFacts, ...links].filter((f): f is string => Boolean(f))} /></li>
+              <li><strong>What to try:</strong> <Actionable key={m.name} m={m} points={chartHistory.slice(-20)} facts={[traj, ...changeFacts, ...links].filter((f): f is string => Boolean(f))} /></li>
             </ul>
           </div>
           </>
@@ -732,9 +738,9 @@ function MarkerDetail({
             <tbody>
               {[...history].reverse().map((h) => (
                 <tr key={h.reportDate + h.clinicName + h.value}>
-                  <td>{h.reportDate}</td>
+                  <td>{friendlyDate(h.reportDate)}</td>
                   <td>
-                    {h.value} {h.unit}
+                    {formatValue(h.value, history)} {h.unit}
                     {resultStatus(h) === "Out of range" && <span className="badge out">{h.flag || "Out of range"}</span>}
                   </td>
                   <td className="muted">{h.rangeText || rangeLabel(h.referenceLow, h.referenceHigh)}</td>
@@ -746,21 +752,6 @@ function MarkerDetail({
         </div>
       )}
 
-      {view === "explain" && (
-        <>
-          <div className="card">
-            <h2>What this means</h2>
-            <p>{explain(results, m)}</p>
-            <p className="disclaimer">{DISCLAIMER}</p>
-          </div>
-          <div className="card">
-            <h2>Questions for your doctor</h2>
-            <ol>
-              {questions.map((q) => <li key={q}>{q}</li>)}
-            </ol>
-          </div>
-        </>
-      )}
     </section>
   );
 }
@@ -879,7 +870,9 @@ function AddResults({
   vitals,
   weightChangeKg,
   onSave,
+  pickPdf = false,
 }: {
+  pickPdf?: boolean;
   uid: string;
   existing: Result[];
   personName: string;
@@ -928,7 +921,7 @@ function AddResults({
       {/* In the phone app, the health connection comes first; on the website it sits with habits. */}
       {wearables.native && <WearablesCard state={wearables} />}
       <EpicImport uid={uid} existing={existing} medications={medications} onSave={onSave} />
-      <PdfImport existing={existing} onSave={onSave} personName={personName} />
+      <PdfImport existing={existing} onSave={onSave} personName={personName} autoPick={pickPdf} />
       <ReportImport existing={existing} onSave={onSave} personName={personName} />
       <div className="card">
         <h2>Enter results by hand</h2>
@@ -1140,6 +1133,12 @@ function VisitPrep({
     .map((i) => `${i.name}:\n${i.questions.map((q) => `- ${q}`).join("\n")}`)
     .join("\n\n");
   const [copied, setCopied] = useState(false);
+  // Printing shows every question, including the folded ones.
+  useEffect(() => {
+    const open = () => document.querySelectorAll<HTMLDetailsElement>(".visit-more").forEach((d) => (d.open = true));
+    window.addEventListener("beforeprint", open);
+    return () => window.removeEventListener("beforeprint", open);
+  }, []);
 
   if (results.length === 0) {
     return (
@@ -1150,7 +1149,6 @@ function VisitPrep({
       </section>
     );
   }
-  const questionCount = items.reduce((n, i) => n + i.questions.length, 0);
 
   return (
     <section>
@@ -1159,7 +1157,6 @@ function VisitPrep({
           <span className="hero-pill glass">{items.length} to discuss</span>
           <span className="hero-pill glass">{medications.meds.length} {medications.meds.length === 1 ? "medication" : "medications"}</span>
           {vitalCount > 0 && <span className="hero-pill glass">{vitalCount} {vitalCount === 1 ? "vital" : "vitals"}</span>}
-          <span className="hero-pill glass">{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
         </div>
       </PageHero>
       {hasVitals(vitals) && <VisitVitalsCard summary={vitals} heightCm={heightCm} />}
@@ -1177,21 +1174,29 @@ function VisitPrep({
         <div className="card visit-item" key={i.name}>
           <h2>{i.name}</h2>
           <p className="visit-ask">Ask your doctor</p>
-          <ol>{i.questions.map((q) => <li key={q}>{q}</li>)}</ol>
+          <p className="visit-q">{i.questions[0]}</p>
+          {i.questions.length > 1 && (
+            <details className="visit-more">
+              <summary>{i.questions.length - 1} more {i.questions.length - 1 === 1 ? "question" : "questions"}</summary>
+              <ol start={2}>{i.questions.slice(1).map((q) => <li key={q}>{q}</li>)}</ol>
+            </details>
+          )}
         </div>
       ))}
-      {items.length > 0 && (
-        <button
-          className="btn"
-          onClick={async () => {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-          }}
-        >
-          {copied ? "Copied" : "Copy all"}
-        </button>
-      )}
-      <button className="btn full no-print print-btn" onClick={() => window.print()}>Print or save as PDF</button>
+      <div className="visit-actions no-print">
+        {items.length > 0 && (
+          <button
+            className="btn"
+            onClick={async () => {
+              await navigator.clipboard.writeText(text);
+              setCopied(true);
+            }}
+          >
+            {copied ? "Copied" : "Copy questions"}
+          </button>
+        )}
+        <button className="btn" onClick={() => window.print()}>Print or PDF</button>
+      </div>
       <p className="disclaimer">{DISCLAIMER}</p>
     </section>
   );

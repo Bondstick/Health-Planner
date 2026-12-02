@@ -27,7 +27,7 @@ export function MarkerExplain({ name, unit }: { name: string; unit: string }) {
       <p className="explain-empty">
         <span className="muted">What {name} measures and what high or low can mean. </span>
         <button className="link" onClick={generate} disabled={busy}>
-          {busy ? "Generating…" : "Generate"}
+          {busy ? "Explaining…" : `Explain ${name}`}
         </button>
         {err && <span className="muted"> {err}</span>}
       </p>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { niceStep } from "./Chart";
 import { WEARABLE_METRICS, average, latestDay, seriesFor, type SeriesPoint, type WearableDay, type WearableMetric } from "./lib/wearables";
 import { bmiOf, kgToLb } from "./lib/vitals";
+import { friendlyDate } from "./lib/dates";
 
 // A tile: one wearable item, with an optional change of units (weight in lb) or a
 // value worked out from another (BMI from weight and height).
@@ -36,7 +37,7 @@ export function WearableTrends({ days, heightCm = null, hasTyped = false }: { da
         <button className="link" onClick={() => setOpen(null)}>← Back</button>
         <h2>{open.label}</h2>
         <p className="muted small">
-          {all.length} {all.length === 1 ? "day" : "days"} from {all[0].date} to {all[all.length - 1].date}
+          {all.length} {all.length === 1 ? "day" : "days"} from {friendlyDate(all[0].date)} to {friendlyDate(all[all.length - 1].date)}
           {open.field === "sleepMinutes" ? ", in hours" : open.unit ? `, in ${open.unit}` : ""}
           {open.field === "bpSystolic" ? ". The line shows the top number." : "."}
         </p>
@@ -64,7 +65,7 @@ export function WearableTrends({ days, heightCm = null, hasTyped = false }: { da
                 <span className="metric-trend">
                   {avg !== null && recent.length > 1
                     ? `30-day avg ${fmtAvg(m, avg)}${m.field === "bpSystolic" ? bottomAvg(days) : ""}`
-                    : lastDay.date}
+                    : friendlyDate(lastDay.date)}
                 </span>
                 {recent.length > 1 && <Sparkline points={recent} />}
               </span>
@@ -72,7 +73,7 @@ export function WearableTrends({ days, heightCm = null, hasTyped = false }: { da
           );
         })}
       </div>
-      {latest && <p className="muted small">{hasTyped ? "From your phone and readings you added" : "From your phone"}, last day {latest.date}.</p>}
+      {latest && <p className="muted small">{hasTyped ? "From your phone and readings you added" : "From your phone"}, last day {friendlyDate(latest.date)}.</p>}
     </>
   );
 }
@@ -153,7 +154,7 @@ export function WearableChart({ points, unit, isSleep }: { points: SeriesPoint[]
       {points.length <= 60 &&
         points.map((p, i) => (
           <circle key={p.date} cx={x(p.date)} cy={y(vals[i])} r="3" fill="#2f80ed">
-            <title>{`${p.date}: ${isSleep ? `${Math.floor(p.value / 60)}h ${p.value % 60}m` : `${p.value} ${unit}`}`}</title>
+            <title>{`${friendlyDate(p.date)}: ${isSleep ? `${Math.floor(p.value / 60)}h ${p.value % 60}m` : `${p.value} ${unit}`}`}</title>
           </circle>
         ))}
       {xLabels.map((p, i) => (

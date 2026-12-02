@@ -477,6 +477,15 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .chart-wrap .chart-legend .swatch.limit { border-top-color: #36c28a; }
 .chart-wrap .chart-legend .swatch.optl { border-top-color: #7fe0b6; }
 .chart-wrap .chart-legend .swatch.dots { background: #ff8a6b; }
+.chart-legend.chips { flex-direction: row; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; }
+.chart-legend.chips li { white-space: nowrap; }
+.chart-legend .swatch.dot-ok, .chart-legend .swatch.dot-watch { border: 0; border-radius: 50%; width: 10px; height: 10px; }
+.chart-legend .swatch.dot-ok { background: #1d5fb8; }
+.chart-legend .swatch.dot-watch { background: #d8961e; }
+.chart-wrap .chart-legend .swatch.dot-ok { background: #7fb4f5; }
+.chart-wrap .chart-legend .swatch.dot-watch { background: #f2c96d; }
+.chart-footnote { margin: 6px 0 0; font-size: 11.5px; color: #6b7785; }
+.chart-wrap .chart-footnote { color: #8fa3bd; }
 
 /* Home: compact watch list inside the navy header */
 .wl-caption { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 13.5px; }
@@ -557,3 +566,18 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .vitals-card .btn.full { font-weight: 700; }
 .height-form input:focus { outline: none; border-color: #1d5fb8; box-shadow: 0 0 0 3px rgba(29,95,184,.15); }
 .vitals-sheet input.big-num::placeholder { color: #c3ccd6; font-weight: 600; }
+
+/* Visit prep: one question per marker, the rest folded; matching action buttons */
+.visit-q { margin: 4px 0 0; font-size: 15px; line-height: 1.45; }
+.visit-more { margin-top: 8px; }
+.visit-more summary { cursor: pointer; color: #1d5fb8; font-weight: 600; font-size: 14px; list-style: none; }
+.visit-more summary::-webkit-details-marker { display: none; }
+.visit-more summary::after { content: " ›"; }
+.visit-more[open] summary::after { content: " ⌄"; }
+.visit-more ol { margin: 8px 0 0; }
+.visit-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.visit-actions .btn { width: 100%; justify-content: center; }
+.visit-actions .btn:only-child { grid-column: 1 / -1; }
+
+/* Toast sits above the Coach me button on Home */
+.app:has(.coach-fab-dock) .notice { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 138px); }

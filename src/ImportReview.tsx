@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toResults, type ImportRow } from "./lib/importRows";
 import type { Result } from "./lib/types";
+import { friendlyDate } from "./lib/dates";
 
 // The one check before anything is saved: every row read from a report, with
 // its own range and flag. Rows already saved are shown but unticked.
@@ -67,7 +68,7 @@ export function ImportReview({
                   {r.duplicate && <small className="printed-name">Already saved</small>}
                 </td>
                 <td>
-                  {r.reportDate || (
+                  {(r.reportDate && friendlyDate(r.reportDate)) || (
                     <input type="date" aria-label={`Date for ${r.markerName}`} value={r.reportDate} onChange={(e) => update(i, { reportDate: e.target.value })} />
                   )}
                 </td>

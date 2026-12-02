@@ -353,7 +353,7 @@ export function VisitVitalsCard({ summary, heightCm }: { summary: VitalsSummary;
         <div>
           <span>Blood pressure · avg</span>
           <b>{bp ? `${bp.systolic}/${bp.diastolic}` : "–"}</b>
-          {bp && <em className={bp.highDays ? "warn" : ""}>{bp.highDays ? `${bp.highDays} of ${bp.days} ${bp.days === 1 ? "day" : "days"} high` : `${bp.days} ${bp.days === 1 ? "day" : "days"}, none high`}</em>}
+          {bp && <em className={bp.highDays ? "warn" : ""}>{bp.highDays ? `High on ${bp.highDays} of ${bp.days} days` : `${bp.days} ${bp.days === 1 ? "day" : "days"}, none high`}</em>}
         </div>
         <div>
           <span>Weight</span>

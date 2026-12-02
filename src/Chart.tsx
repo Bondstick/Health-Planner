@@ -1,7 +1,8 @@
-import { resultStatus } from "./lib/analysis";
+import { formatValue, resultStatus } from "./lib/analysis";
 import { chartPosition, type HabitChange } from "./lib/lifestyle";
 import { rangeLabel } from "./lib/markers";
 import type { Result } from "./lib/types";
+import { friendlyDate } from "./lib/dates";
 
 // Trend chart for one marker, on a plain grid. The normal-range limits come
 // from the latest report that printed a range and are drawn as dashed lines. Labs change ranges over the years, so each dot keeps the
@@ -75,6 +76,7 @@ export function Chart({
   const rangeTexts = [...new Set(ranged.map((h) => rangeLabel(h.referenceLow, h.referenceHigh)))];
   const bandText = band ? rangeLabel(bandLow, bandHigh) : "";
   const older = rangeTexts.filter((t) => t !== bandText);
+  const shown = new Set(history.map((h) => resultStatus(h)));
 
   return (
     <>
@@ -158,7 +160,7 @@ export function Chart({
           const s = resultStatus(h);
           const cls = s === "In range" ? "dot ok" : s === "Near edge" ? "dot watch" : "dot out";
           const own = rangeLabel(h.referenceLow, h.referenceHigh);
-          const tip = `${h.reportDate}: ${h.value} ${h.unit}${own ? `, normal range on this report ${own}` : ""}${h.flag ? ` (${h.flag})` : ""}`;
+          const tip = `${friendlyDate(h.reportDate)}: ${formatValue(h.value, history)} ${h.unit}${own ? `, normal range on this report ${own}` : ""}${h.flag ? ` (${h.flag})` : ""}`;
           return (
             <circle key={`${h.reportDate}|${h.clinicName}|${i}`} cx={x(i)} cy={yRaw(h.value)} r={4.5} className={cls}>
               <title>{tip}</title>
@@ -171,18 +173,19 @@ export function Chart({
           if (isLast) {
             const s = resultStatus(h);
             const tone = s === "In range" ? "ok" : s === "Near edge" ? "watch" : "out";
-            const w = String(h.value).length * 6.4 + 14;
+            const label = formatValue(h.value, history);
+            const w = label.length * 6.4 + 14;
             const py = Math.max(2, yRaw(h.value) - 27);
             return (
               <g key={`v${h.reportDate}|${i}`} className={`latest-pill ${tone}`}>
                 <rect x={Math.min(x(i) - w / 2, W - w - 2)} y={py} width={w} height={17} rx={8.5} />
-                <text x={Math.min(x(i), W - w / 2 - 2)} y={py + 12} textAnchor="middle">{h.value}</text>
+                <text x={Math.min(x(i), W - w / 2 - 2)} y={py + 12} textAnchor="middle">{label}</text>
               </g>
             );
           }
           return history.length <= 12 ? (
             <text key={`v${h.reportDate}|${i}`} x={x(i)} y={yRaw(h.value) - 9} textAnchor="middle" className="point-label">
-              {h.value}
+              {formatValue(h.value, history)}
             </text>
           ) : null;
         })}
@@ -199,30 +202,25 @@ export function Chart({
           ) : null,
         )}
       </svg>
-      <ul className="chart-legend">
-        {band ? (
-          <>
-            <li>
-              <span className="swatch limit" />
-              Normal range {bandText} {unit}, from your latest report that printed one ({band.reportDate}).
-              {bandHigh !== null && yRaw(bandHigh) < TOP && ` The ${fmt(bandHigh)} limit is above the chart.`}
-            </li>
-            <li>
-              <span className="swatch dots" />
-              Orange dots were flagged out of range on their own report.
-              {older.length > 0 && ` Older reports printed ${older.join(", ")}.`}
-            </li>
-          </>
-        ) : (
-          <li>No normal range on the reports.</li>
+      <ul className="chart-legend chips">
+        {band && (
+          <li><span className="swatch limit" />Normal {bandText} {unit}</li>
         )}
         {optLow !== null && optHigh !== null && (
-          <li>
-            <span className="swatch optl" />
-            Optimal {optLow}–{optHigh} {unit}: a general guide, not from your lab. Ask your doctor what target suits you.
-          </li>
+          <li><span className="swatch optl" />Optimal {optLow}–{optHigh}</li>
         )}
+        {shown.has("In range") && <li><span className="swatch dot-ok" />In range</li>}
+        {shown.has("Near edge") && <li><span className="swatch dot-watch" />Near the limit</li>}
+        {shown.has("Out of range") && <li><span className="swatch dots" />Out of range</li>}
       </ul>
+      {(optLow !== null && optHigh !== null) || older.length > 0 || !band || (bandHigh !== null && yRaw(bandHigh) < TOP) ? (
+        <p className="chart-footnote">
+          {!band && "No normal range on the reports. "}
+          {bandHigh !== null && yRaw(bandHigh) < TOP && `The ${fmt(bandHigh)} limit is above the chart. `}
+          {older.length > 0 && `Older reports printed ${older.join(", ")}. `}
+          {optLow !== null && optHigh !== null && "Optimal is a general guide, not from your lab."}
+        </p>
+      ) : null}
     </>
   );
 }
