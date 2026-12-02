@@ -294,6 +294,53 @@ function PageHero({ title, accent, sub, children }: { title: string; accent?: st
   );
 }
 
+function WatchStrip({ flags, onOpen }: { flags: { markerName: string; reason: string }[]; onOpen: (name: string) => void }) {
+  const v = new URLSearchParams(location.search).get("wl") || "a";
+  const items = flags.map((f) => ({ name: f.markerName, up: f.reason.includes(": rising") }));
+  if (v === "b")
+    return (
+      <div className="wl-line">
+        <i aria-hidden="true">!</i>
+        <span className="wl-line-label">Watch</span>
+        <span className="wl-line-names">
+          {items.map((it, k) => (
+            <button key={it.name} onClick={() => onOpen(it.name)}>{it.name}{k < items.length - 1 ? "," : ""}</button>
+          ))}
+        </span>
+      </div>
+    );
+  if (v === "c")
+    return (
+      <p className="wl-caption">
+        <span>Heading toward a limit</span>
+        {items.map((it) => (
+          <button key={it.name} onClick={() => onOpen(it.name)}>{it.name} <em>{it.up ? "↑" : "↓"}</em></button>
+        ))}
+      </p>
+    );
+  if (v === "d")
+    return (
+      <div className="wl-accent">
+        <b>{items.length} to watch</b>
+        <span>
+          {items.map((it) => (
+            <button key={it.name} onClick={() => onOpen(it.name)}>{it.name}</button>
+          ))}
+        </span>
+      </div>
+    );
+  return (
+    <div className="wl-chips">
+      <span className="wl-chips-label">Watching</span>
+      {items.map((it) => (
+        <button key={it.name} className="wl-chip" onClick={() => onOpen(it.name)}>
+          {it.name} <em>{it.up ? "↑" : "↓"}</em>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function NavButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button className={active ? "nav-btn active" : "nav-btn"} onClick={onClick}>
@@ -378,31 +425,7 @@ function Home({
           <div><b>{markerCount}</b><span>{markerCount === 1 ? "marker" : "markers"}</span></div>
         </div>
         {flags.length > 0 ? (
-          <div className="hero-watch">
-            <p className="hero-watch-head">
-              <span>Watch list</span>
-              <b>{flags.length}</b>
-            </p>
-            {flags.map((f) => {
-              const h = historyFor(results, f.markerName);
-              const last = h[h.length - 1];
-              const note = f.reason.split(": ").slice(1).join(": ");
-              const rising = note.startsWith("rising");
-              return (
-                <button key={f.markerName} className="hero-watch-row" onClick={() => onOpen(f.markerName)}>
-                  <i className={`status-dot ${badgeClass(resultStatus(last))}`} aria-hidden="true" />
-                  <span className="hw-text">
-                    <b>{f.markerName}</b>
-                    <small>{rising ? "↑" : "↓"} {note.replace(/^(rising|falling), /, "")}</small>
-                  </span>
-                  <span className="hw-val">
-                    {last.value} <small>{last.unit}</small>
-                  </span>
-                  <span className="hw-chev" aria-hidden="true">›</span>
-                </button>
-              );
-            })}
-          </div>
+          <WatchStrip flags={flags} onOpen={onOpen} />
         ) : (
           <p className="home-alert ok">
             <i aria-hidden="true">✓</i>
