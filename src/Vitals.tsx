@@ -154,8 +154,9 @@ export function VitalsCard({ state, days, weightChangeKg }: { state: VitalsState
             </div>
             <div className="vital-row">
               <Icon kind="bmi" />
-              <span className="vital-text"><b>BMI</b><small>{!heightCm ? "Add your height to see BMI" : !latest.weight ? "Needs a weight reading" : "From weight and height"}</small></span>
+              <span className="vital-text"><b>BMI</b><small>{!heightCm ? "Needs your height" : !latest.weight ? "Needs a weight reading" : "From weight and height"}</small></span>
               {bmi !== null && <span className="vital-value"><b>{bmi}</b><StatusChip s={bmiStatus(bmi)} /></span>}
+              {!heightCm && !editingHeight && <button className="btn secondary add-height" onClick={() => setEditingHeight(true)}>Add height</button>}
             </div>
             <div className="vital-row">
               <Icon kind="hr" />

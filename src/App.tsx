@@ -927,6 +927,7 @@ function AddResults({
       <PageHero title={ADD_PAGE} sub="Bring in your labs and keep your details current." />
       {/* In the phone app, the health connection comes first; on the website it sits with habits. */}
       {wearables.native && <WearablesCard state={wearables} />}
+      <VitalsCard state={vitals} days={wearables.days} weightChangeKg={weightChangeKg} />
       <EpicImport uid={uid} existing={existing} medications={medications} onSave={onSave} />
       <PdfImport existing={existing} onSave={onSave} personName={personName} />
       <ReportImport existing={existing} onSave={onSave} personName={personName} />
@@ -966,7 +967,6 @@ function AddResults({
           <p className="note">To save, add {missing.join(", ")}.</p>
         )}
       </div>
-      <VitalsCard state={vitals} days={wearables.days} weightChangeKg={weightChangeKg} />
       <MedicationsCard state={medications} />
       <LifestyleCard state={habits} />
       {!wearables.native && <WearablesCard state={wearables} />}
