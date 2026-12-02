@@ -40,7 +40,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Health Connect: read only, and only what Health Planner shows. -->
+    <!-- Health Connect: read only, and only what nofr shows. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />

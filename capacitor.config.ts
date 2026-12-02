@@ -8,7 +8,7 @@ const serverUrl = process.env.CAP_SERVER_URL || "https://health-planner-five.ver
 
 const config: CapacitorConfig = {
   appId: "com.bondstick.healthplanner",
-  appName: "Health Planner",
+  appName: "nofr",
   webDir: "dist",
   server: {
     url: serverUrl,

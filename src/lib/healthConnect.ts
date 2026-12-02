@@ -42,7 +42,7 @@ function store(key: string, value?: string): string | null {
 
 export const lastSyncDate = (uid: string) => store(lastSyncKey(uid));
 
-// "Disconnect" in Health Planner: stop syncing on this phone. Health Connect has no
+// "Disconnect" in nofr: stop syncing on this phone. Health Connect has no
 // way for an app to remove its own access, so the person removes it in Health Connect.
 const offKey = (uid: string) => `health-planner-hc-off-${uid}`;
 export const isSyncOff = (uid: string) => store(offKey(uid)) === "yes";

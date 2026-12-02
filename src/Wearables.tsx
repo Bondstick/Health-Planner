@@ -157,7 +157,7 @@ export function useWearables(uid: string): WearablesState {
         setSyncMessage(
           deleteSaved
             ? "Disconnected and your wearable data was deleted from your account."
-            : "Disconnected. Health Planner won't sync from this phone until you connect again.",
+            : "Disconnected. nofr won't sync from this phone until you connect again.",
         );
         return true;
       } catch (err) {
@@ -220,7 +220,7 @@ function HealthConnectControls({ state }: { state: WearablesState }) {
     return (
       <>
         <p className="muted">
-          Bring in steps, sleep, resting heart rate, HRV, weight, blood pressure and glucose from {name}. Health Planner only reads; it never changes your {name} data.
+          Bring in steps, sleep, resting heart rate, HRV, weight, blood pressure and glucose from {name}. nofr only reads; it never changes your {name} data.
         </p>
         <button className="btn full" onClick={state.onConnect}>Connect {name}</button>
         {syncMessage && <p className="muted" role="status">{syncMessage}</p>}
@@ -234,7 +234,7 @@ function HealthConnectControls({ state }: { state: WearablesState }) {
 const openSettings = () => void openHealthConnectSettings().catch(() => {});
 
 // iPhone has no button that opens an app's Health permissions, so say where they are.
-const IOS_PERMISSIONS = "open the Health app, tap your picture at the top, then Apps, then Health Planner";
+const IOS_PERMISSIONS = "open the Health app, tap your picture at the top, then Apps, then nofr";
 
 function ConnectedControls({ state, historyNote }: { state: WearablesState; historyNote: string | null }) {
   const { syncing, syncMessage, days } = state;
@@ -258,13 +258,13 @@ function ConnectedControls({ state, historyNote }: { state: WearablesState; hist
         <button className="btn" disabled={syncing} onClick={state.onSync}>{syncing ? "Syncing…" : "Sync now"}</button>
         {!ios && <button className="btn secondary" onClick={openSettings}>Manage permissions</button>}
       </div>
-      {ios && <p className="muted small">To change what Health Planner can read, {IOS_PERMISSIONS}.</p>}
+      {ios && <p className="muted small">To change what nofr can read, {IOS_PERMISSIONS}.</p>}
       {syncMessage && <p className="muted" role="status">{syncMessage}</p>}
       {state.lastRead && state.lastRead.days.length === 0 && (
         <p className="muted small">
           {ios
-            ? `Not seeing your data? Health Planner can only read what's in the Health app, and only the items you allowed. To check, ${IOS_PERMISSIONS}.`
-            : "Not seeing your data? Health Planner can only read what your watch or fitness app shares. In Health Connect, open App permissions, tap that app, and allow it to share each item."}
+            ? `Not seeing your data? nofr can only read what's in the Health app, and only the items you allowed. To check, ${IOS_PERMISSIONS}.`
+            : "Not seeing your data? nofr can only read what your watch or fitness app shares. In Health Connect, open App permissions, tap that app, and allow it to share each item."}
         </p>
       )}
       {state.lastRead && <ReadDetails read={state.lastRead} />}
@@ -274,8 +274,8 @@ function ConnectedControls({ state, historyNote }: { state: WearablesState; hist
       ) : (
         <div>
           <p>
-            Health Planner will stop syncing from this phone. To also remove its access,{" "}
-            {ios ? `${IOS_PERMISSIONS}, and turn everything off.` : `tap "Manage permissions" and choose "Remove access" for Health Planner.`}
+            nofr will stop syncing from this phone. To also remove its access,{" "}
+            {ios ? `${IOS_PERMISSIONS}, and turn everything off.` : `tap "Manage permissions" and choose "Remove access" for nofr.`}
           </p>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="row">

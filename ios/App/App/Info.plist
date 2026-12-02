@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Health Planner</string>
+        <string>nofr</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -46,9 +46,9 @@
 		</dict>
 	</dict>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Health Planner reads your steps, sleep, resting heart rate, HRV, weight, blood pressure and glucose to show them next to your lab results. It never changes your Health data.</string>
+	<string>nofr reads your steps, sleep, resting heart rate, HRV, weight, blood pressure and glucose to show them next to your lab results. It never changes your Health data.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Health Planner does not write to Apple Health. iOS requires this text for apps that use HealthKit.</string>
+	<string>nofr does not write to Apple Health. iOS requires this text for apps that use HealthKit.</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>armv7</string>
