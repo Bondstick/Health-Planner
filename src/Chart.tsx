@@ -83,8 +83,27 @@ export function Chart({
           <clipPath id="plot-area">
             <rect x={LEFT} y={TOP} width={plotW} height={plotH} />
           </clipPath>
+          <linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#7fb4f5" stopOpacity="0.32" />
+            <stop offset="1" stopColor="#7fb4f5" stopOpacity="0" />
+          </linearGradient>
+          <filter id="chart-glow" x="-10%" y="-10%" width="120%" height="120%">
+            <feGaussianBlur stdDeviation="2.5" />
+          </filter>
         </defs>
         <rect x={LEFT} y={TOP} width={plotW} height={plotH} className="plot-bg" />
+        {(bandLow !== null || bandHigh !== null) && (
+          <rect
+            x={LEFT}
+            y={y(bandHigh ?? yMax)}
+            width={plotW}
+            height={Math.max(0, y(bandLow ?? yMin) - y(bandHigh ?? yMax))}
+            className="range-band"
+          />
+        )}
+        {optLow !== null && optHigh !== null && (
+          <rect x={LEFT} y={y(optHigh)} width={plotW} height={Math.max(0, y(optLow) - y(optHigh))} className="opt-band-fill" />
+        )}
         {ticks.map((t) => (
           <g key={`g${t}`}>
             <line x1={LEFT} x2={LEFT + plotW} y1={yRaw(t)} y2={yRaw(t)} className="grid" />
@@ -126,6 +145,14 @@ export function Chart({
             </g>
           );
         })}
+        {history.length > 1 && (
+          <path
+            d={`M${x(0)},${TOP + plotH} L${points.split(" ").join(" L")} L${x(history.length - 1)},${TOP + plotH} Z`}
+            fill="url(#chart-fill)"
+            clipPath="url(#plot-area)"
+          />
+        )}
+        <polyline points={points} className="line-glow" fill="none" filter="url(#chart-glow)" clipPath="url(#plot-area)" />
         <polyline points={points} className="line" fill="none" clipPath="url(#plot-area)" />
         {history.map((h, i) => {
           const s = resultStatus(h);
@@ -139,13 +166,26 @@ export function Chart({
           );
         })}
         {/* Value labels on every dot while they fit; with many readings, only the latest. */}
-        {history.map((h, i) =>
-          history.length <= 12 || i === history.length - 1 ? (
+        {history.map((h, i) => {
+          const isLast = i === history.length - 1;
+          if (isLast) {
+            const s = resultStatus(h);
+            const tone = s === "In range" ? "ok" : s === "Near edge" ? "watch" : "out";
+            const w = String(h.value).length * 6.4 + 14;
+            const py = Math.max(2, yRaw(h.value) - 27);
+            return (
+              <g key={`v${h.reportDate}|${i}`} className={`latest-pill ${tone}`}>
+                <rect x={Math.min(x(i) - w / 2, W - w - 2)} y={py} width={w} height={17} rx={8.5} />
+                <text x={Math.min(x(i), W - w / 2 - 2)} y={py + 12} textAnchor="middle">{h.value}</text>
+              </g>
+            );
+          }
+          return history.length <= 12 ? (
             <text key={`v${h.reportDate}|${i}`} x={x(i)} y={yRaw(h.value) - 9} textAnchor="middle" className="point-label">
               {h.value}
             </text>
-          ) : null,
-        )}
+          ) : null;
+        })}
         {/* Date under each reading while they fit; with many readings, one year label per year. */}
         {history.map((h, i) =>
           history.length <= 8 ? (
