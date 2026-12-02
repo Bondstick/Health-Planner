@@ -478,24 +478,8 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .chart-wrap .chart-legend .swatch.dots { background: #ff8a6b; }
 
 /* Home: compact watch list inside the navy header */
-.wl-chips { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; gap: 6px; margin-top: 14px; }
-.wl-chips-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #f2c96d; margin-right: 2px; }
-.wl-chip { flex: none; min-height: 0; margin: 0; padding: 4px 10px; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 600; color: #fff; background: rgba(242,201,109,.14); border: 1px solid rgba(242,201,109,.38); cursor: pointer; }
-.wl-chip em { font-style: normal; color: #f2c96d; margin-left: 2px; }
-
-.wl-line { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 9px 12px; border-radius: 14px; background: rgba(242,201,109,.12); border: 1px solid rgba(242,201,109,.3); font-size: 14px; white-space: nowrap; overflow: hidden; }
-.wl-line i { font-style: normal; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #f2c96d; color: #3d2a05; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
-.wl-line-label { flex: none; font-weight: 700; color: #f7dfa4; }
-.wl-line-names { overflow: hidden; text-overflow: ellipsis; }
-.wl-line-names button { min-height: 0; margin: 0 4px 0 0; padding: 0; background: none; border: 0; font: inherit; color: #fff; font-weight: 600; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(255,255,255,.3); text-underline-offset: 3px; }
-
 .wl-caption { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 13.5px; }
 .wl-caption > span { width: 100%; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9fb3cb; }
 .wl-caption button { min-height: 0; margin: 0; padding: 0; background: none; border: 0; font: inherit; font-weight: 650; color: #fff; cursor: pointer; }
 .wl-caption button em { font-style: normal; color: #f2c96d; }
 .wl-caption button + button::before { content: "·"; color: #5f7896; margin-right: 12px; }
-
-.wl-accent { margin-top: 14px; padding: 2px 0 2px 12px; border-left: 3px solid #f2c96d; display: flex; flex-direction: column; gap: 2px; }
-.wl-accent b { font-size: 13px; color: #f7dfa4; }
-.wl-accent span { display: flex; flex-wrap: wrap; gap: 2px 10px; }
-.wl-accent button { min-height: 0; margin: 0; padding: 0; background: none; border: 0; font: inherit; font-size: 15px; font-weight: 650; color: #fff; cursor: pointer; }

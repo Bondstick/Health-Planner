@@ -295,49 +295,15 @@ function PageHero({ title, accent, sub, children }: { title: string; accent?: st
 }
 
 function WatchStrip({ flags, onOpen }: { flags: { markerName: string; reason: string }[]; onOpen: (name: string) => void }) {
-  const v = new URLSearchParams(location.search).get("wl") || "a";
-  const items = flags.map((f) => ({ name: f.markerName, up: f.reason.includes(": rising") }));
-  if (v === "b")
-    return (
-      <div className="wl-line">
-        <i aria-hidden="true">!</i>
-        <span className="wl-line-label">Watch</span>
-        <span className="wl-line-names">
-          {items.map((it, k) => (
-            <button key={it.name} onClick={() => onOpen(it.name)}>{it.name}{k < items.length - 1 ? "," : ""}</button>
-          ))}
-        </span>
-      </div>
-    );
-  if (v === "c")
-    return (
-      <p className="wl-caption">
-        <span>Heading toward a limit</span>
-        {items.map((it) => (
-          <button key={it.name} onClick={() => onOpen(it.name)}>{it.name} <em>{it.up ? "↑" : "↓"}</em></button>
-        ))}
-      </p>
-    );
-  if (v === "d")
-    return (
-      <div className="wl-accent">
-        <b>{items.length} to watch</b>
-        <span>
-          {items.map((it) => (
-            <button key={it.name} onClick={() => onOpen(it.name)}>{it.name}</button>
-          ))}
-        </span>
-      </div>
-    );
   return (
-    <div className="wl-chips">
-      <span className="wl-chips-label">Watching</span>
-      {items.map((it) => (
-        <button key={it.name} className="wl-chip" onClick={() => onOpen(it.name)}>
-          {it.name} <em>{it.up ? "↑" : "↓"}</em>
+    <p className="wl-caption">
+      <span>Heading toward a limit</span>
+      {flags.map((f) => (
+        <button key={f.markerName} onClick={() => onOpen(f.markerName)}>
+          {f.markerName} <em aria-label={f.reason.includes(": rising") ? "rising" : "falling"}>{f.reason.includes(": rising") ? "↑" : "↓"}</em>
         </button>
       ))}
-    </div>
+    </p>
   );
 }
 
