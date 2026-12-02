@@ -188,9 +188,9 @@ export default function App({
   }, [results, user.uid]);
 
   return (
-    <div className="app">
+    <div className={tab === "home" && !openMarker ? "app home-dark" : "app"}>
       <header className="top">
-        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }} aria-label="Home"><Logo /></button>
+        <button className="brand" onClick={() => { go("home"); setOpenMarker(null); }} aria-label="Home"><Logo light={tab === "home" && !openMarker} /></button>
         {profileLabel(profile) && <span className="profile-pill">{profileLabel(profile)}</span>}
       </header>
 
@@ -316,11 +316,20 @@ function Home({
   if (results.length === 0) {
     return (
       <section>
-        <p className="greeting">{greeting()}{name ? `, ${name}` : ""}</p>
-        <h1>Your health numbers</h1>
-        <div className="card">
-          <p>No results yet. Import a lab report PDF to see your numbers and trends.</p>
-          <button className="btn" onClick={onGoAdd}>Import a PDF</button>
+        <div className="home-hero">
+          <p className="home-hi">{name ? `Welcome, ${name}` : "Welcome"}</p>
+          <h1 className="home-headline">Your lab results,<br /><em>finally in one place.</em></h1>
+          <ol className="home-steps">
+            <li><b>Bring in your labs</b><span>Upload a lab PDF or connect MyChart</span></li>
+            <li><b>See the trend</b><span>Five-year charts with normal ranges</span></li>
+            <li><b>Know what to ask</b><span>A watch list and AI notes for your visit</span></li>
+          </ol>
+        </div>
+        <div className="card home-empty">
+          <div className="home-empty-icon" aria-hidden="true">📄</div>
+          <h2>No results yet</h2>
+          <p className="muted">Import your first lab report to see your numbers and trends.</p>
+          <button className="btn full" onClick={onGoAdd}>Import a PDF</button>
         </div>
         <WearableTrends days={wearableDays} />
         <MedicationsCard state={medications} readOnly />
@@ -331,26 +340,49 @@ function Home({
 
   const flags = radarFlags(results);
   const reports = new Set(results.map((r) => r.reportDate + r.clinicName)).size;
+  const clinics = new Set(results.map((r) => r.clinicName.trim().toLowerCase()).filter(Boolean)).size;
+  const markerCount = allMarkers(results).length;
   const years = new Set(results.map((r) => r.reportDate.slice(0, 4))).size;
+  const lastUpdated = results.map((r) => r.reportDate).sort().slice(-1)[0];
   const shown = allMarkers(results).filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <section>
+      <div className="home-hero">
+        <p className="home-hi">{greeting()}{name ? `, ${name}` : ""}</p>
+        <h1 className="home-headline">
+          {years} {years === 1 ? "year" : "years"} of labs.<br /><em>One clear picture.</em>
+        </h1>
+        <div className="home-stats">
+          <div><b>{reports}</b><span>{reports === 1 ? "report" : "reports"}</span></div>
+          <div><b>{clinics}</b><span>{clinics === 1 ? "clinic" : "clinics"}</span></div>
+          <div><b>{markerCount}</b><span>{markerCount === 1 ? "marker" : "markers"}</span></div>
+        </div>
+        {flags.length > 0 ? (
+          <button className="home-alert" onClick={() => onOpen(flags[0].markerName)}>
+            <i aria-hidden="true">!</i>
+            <span><b>{flags.length} to watch.</b> {flags[0].reason}</span>
+          </button>
+        ) : (
+          <p className="home-alert ok">
+            <i aria-hidden="true">✓</i>
+            <span><b>Nothing to watch</b> right now.</span>
+          </p>
+        )}
+      </div>
 
       <input
         className="search"
-        placeholder="Search key metrics"
+        placeholder="Search your markers"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         aria-label="Search key metrics"
       />
 
-      <div className="synced">
-        <strong>All {reports} reports unified.</strong>
-        <span>{years} years of data synced, last updated {results.map((r) => r.reportDate).sort().slice(-1)[0]}</span>
+      <div className="section-head">
+        <h2 className="section-title">Key metrics</h2>
+        <span className="muted">Updated {formatDay(lastUpdated)}</span>
       </div>
-
-      <h2 className="section-title">Key metrics</h2>
       <div className="metric-grid">
         {shown.map((m) => {
           const h = historyFor(results, m.name);
@@ -362,21 +394,24 @@ function Home({
           return (
             <button key={m.name} className="metric-card" onClick={() => onOpen(m.name)}>
               <span className="metric-text">
-                <span className="metric-name">{m.name}</span>
-                <span className={`metric-value ${badgeClass(s)}`}>
+                <span className="metric-name">
+                  {m.name}
+                  <i className={`status-dot ${badgeClass(s)}`} aria-label={s} />
+                </span>
+                <span className="metric-value">
                   {last.value} <small>{last.unit}</small>
                 </span>
+                <Sparkline points={h} tone={badgeClass(s)} />
                 <span className="metric-trend">
-                  {dir === "Stable" ? "Stable" : `${dir} since ${first.reportDate.slice(0, 4)}`}
+                  {dir === "Stable" ? "→ Stable" : `${dir === "Rising" ? "↑" : "↓"} ${dir} since ${first.reportDate.slice(0, 4)}`}
                 </span>
               </span>
-              <RangeBar value={last.value} low={last.referenceLow} high={last.referenceHigh} tone={badgeClass(s)} />
             </button>
           );
         })}
       </div>
 
-      {flags.length > 0 && (
+      {flags.length > 1 && (
         <div className="card watch">
           <h2>Watch list</h2>
           {flags.map((f) => (
@@ -402,21 +437,32 @@ function Home({
   );
 }
 
-function RangeBar({ value, low, high, tone }: { value: number; low: number | null; high: number | null; tone: string }) {
-  // A range with one open side ("<200") runs to the end of the bar on that side.
-  const lo = Math.min(low ?? value, value, high ?? value) - (low === null ? Math.abs(high ?? value) * 0.3 : 0);
-  const hi = Math.max(high ?? value, value, low ?? value) + (high === null ? Math.abs(low ?? value) * 0.3 : 0);
+function formatDay(iso: string): string {
+  const d = new Date(iso + "T00:00:00");
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+// Small trend line for a metric card, with the latest normal range as a band behind it.
+function Sparkline({ points, tone }: { points: Result[]; tone: string }) {
+  const W = 150, H = 34, pad = 4;
+  const last = points[points.length - 1];
+  const vals = points.map((p) => p.value);
+  const lo = Math.min(...vals, last.referenceLow ?? Infinity);
+  const hi = Math.max(...vals, last.referenceHigh ?? -Infinity);
   const span = hi - lo || 1;
-  const pct = (x: number) => ((x - lo) / span) * 100;
-  const bandLow = low ?? lo;
-  const bandHigh = high ?? hi;
+  const y = (v: number) => H - pad - ((v - lo) / span) * (H - pad * 2);
+  const x = (i: number) => (points.length === 1 ? W - pad : pad + (i / (points.length - 1)) * (W - pad * 2));
+  const bandTop = y(last.referenceHigh ?? hi);
+  const bandBottom = y(last.referenceLow ?? lo);
+  const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
   return (
-    <span className="range-bar" aria-hidden="true">
-      {(low !== null || high !== null) && (
-        <span className="range-normal" style={{ bottom: `${pct(bandLow)}%`, height: `${pct(bandHigh) - pct(bandLow)}%` }} />
+    <svg className={`sparkline ${tone}`} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      {(last.referenceLow !== null || last.referenceHigh !== null) && (
+        <rect className="spark-band" x="0" y={bandTop} width={W} height={Math.max(bandBottom - bandTop, 2)} rx="4" />
       )}
-      <span className={`range-dot ${tone}`} style={{ bottom: `${pct(value)}%` }} />
-    </span>
+      {points.length > 1 && <polyline className="spark-line" points={line} />}
+      <circle className="spark-dot" cx={x(points.length - 1)} cy={y(last.value)} r="3.6" />
+    </svg>
   );
 }
 

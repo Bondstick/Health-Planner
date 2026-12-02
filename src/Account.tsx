@@ -111,21 +111,20 @@ export function AuthScreen() {
     }
   }
 
+  const title = mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password";
   return (
     <div className="app auth-page">
-      <header className="top">
-        <span className="brand"><Logo /></span>
-      </header>
-      <main className="content">
-        <h1>{mode === "login" ? "Log in" : mode === "signup" ? "Create your account" : "Reset your password"}</h1>
-        <p className="muted">
-          {mode === "signup"
-            ? "Your lab results are saved to your account, so they're on every device you log in from."
-            : mode === "login"
-              ? "Your lab results from every clinic, in one place."
-              : "We'll email you a link to set a new password."}
-        </p>
-        <form className="card" onSubmit={submit} noValidate>
+      <div className="auth-hero">
+        <img src="/logo-wordmark-white.svg" alt="nofr" className="auth-logo" />
+        <h1 className="auth-headline">Your labs.<br /><em>No for real.</em></h1>
+        <p className="auth-tagline">Every clinic, one timeline. See five years of your numbers and know what to ask your doctor.</p>
+        {mode === "login" && <TrendPreview />}
+      </div>
+      <main className="auth-sheet">
+        <h2>{title}</h2>
+        {mode === "signup" && <p className="muted auth-sub">Your results are saved to your account, so they're on every device you log in from.</p>}
+        {mode === "reset" && <p className="muted auth-sub">We'll email you a link to set a new password.</p>}
+        <form onSubmit={submit} noValidate>
           {mode === "signup" && <ProfileFields value={profile} onChange={setProfile} />}
           <label>Email
             <input type="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} required />
@@ -144,17 +143,42 @@ export function AuthScreen() {
           )}
           {error && <p className="form-error" role="alert">{error}</p>}
           {info && <p className="form-info" role="status">{info}</p>}
-          <button className="btn full" type="submit" disabled={busy}>
+          <button className="btn full auth-cta" type="submit" disabled={busy}>
             {busy ? "Please wait…" : mode === "login" ? "Log in" : mode === "signup" ? "Create account" : "Send reset link"}
           </button>
         </form>
-        <div className="auth-links">
-          {mode !== "login" && <button className="link" onClick={() => switchTo("login")}>I have an account. Log in</button>}
-          {mode !== "signup" && <button className="link" onClick={() => switchTo("signup")}>New here? Create an account</button>}
-          {mode === "login" && <button className="link" onClick={() => switchTo("reset")}>Forgot password?</button>}
+        <div className="auth-alt">
+          {mode === "login" ? (
+            <>
+              <span>New here? <button className="link" onClick={() => switchTo("signup")}>Create account</button></span>
+              <button className="link" onClick={() => switchTo("reset")}>Forgot password?</button>
+            </>
+          ) : (
+            <span>Have an account? <button className="link" onClick={() => switchTo("login")}>Log in</button></span>
+          )}
         </div>
-        <p className="disclaimer">Not medical advice. Check results with your doctor.</p>
+        <p className="auth-fine">We keep your results, never your PDFs.<br />Not medical advice. Check results with your doctor.</p>
       </main>
+    </div>
+  );
+}
+
+// Decorative sample chart on the login screen: what a five-year trend looks like in the app.
+function TrendPreview() {
+  return (
+    <div className="auth-preview" aria-hidden="true">
+      <div className="auth-preview-top">
+        <span>HbA1c · 5 years</span>
+        <span className="auth-pill">In range</span>
+      </div>
+      <div className="auth-preview-value">5.6 <small>%</small></div>
+      <svg viewBox="0 0 300 70" width="100%" height="64">
+        <rect x="0" y="22" width="300" height="34" rx="6" fill="rgba(54,194,138,.13)" />
+        <polyline points="8,30 72,38 136,26 200,44 262,40" fill="none" stroke="#7fb4f5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <g fill="#fff"><circle cx="8" cy="30" r="3.5" /><circle cx="72" cy="38" r="3.5" /><circle cx="136" cy="26" r="3.5" /><circle cx="200" cy="44" r="3.5" /></g>
+        <circle cx="262" cy="40" r="6" fill="#36c28a" stroke="#fff" strokeWidth="2.5" />
+        <g fill="#8ea6c2" fontSize="10"><text x="0" y="69">2021</text><text x="250" y="69">2026</text></g>
+      </svg>
     </div>
   );
 }
