@@ -138,35 +138,134 @@ export function explain(results: Result[], m: Marker): string {
   return `Your latest ${inSentence(m.name)} is ${formatValue(last.value, h)} ${last.unit}, ${statusText}. Over ${h.length} reports it is ${direction} than when it started. ${m.plainNote}`.trim();
 }
 
-// Three doctor questions, chosen from the status and trend (rules, not AI).
+// Why a marker is on Doctor visit prep, in a few words. `label` is the coloured
+// part ("Above range"), `detail` the plain part after it ("rising since 2021").
+export type VisitTone = "out" | "watch" | "ok";
+export type VisitReason = { label: string; detail: string; tone: VisitTone };
+
+function outSide(r: Result): "above" | "below" | null {
+  if (r.referenceHigh !== null && r.value > r.referenceHigh) return "above";
+  if (r.referenceLow !== null && r.value < r.referenceLow) return "below";
+  if (/high|^h$|>/i.test(r.flag ?? "")) return "above";
+  if (/low|^l$|</i.test(r.flag ?? "")) return "below";
+  return null;
+}
+
+// Within about 5% past the limit it crossed.
+function justOutside(r: Result, side: "above" | "below"): boolean {
+  const lim = side === "above" ? r.referenceHigh : r.referenceLow;
+  if (lim === null || lim === 0) return false;
+  return Math.abs(r.value - lim) / Math.abs(lim) <= 0.05;
+}
+
+const year = (d: string) => d.slice(0, 4);
+
+// The first result of the latest run that kept moving the same way.
+function streakStart(h: Result[]): { from: Result; steps: number; dir: "up" | "down" } | null {
+  if (h.length < 2) return null;
+  const last = h[h.length - 1];
+  const prev = h[h.length - 2];
+  if (last.value === prev.value) return null;
+  const dir = last.value > prev.value ? "up" : "down";
+  let i = h.length - 2;
+  while (i > 0 && (dir === "up" ? h[i - 1].value < h[i].value : h[i - 1].value > h[i].value)) i--;
+  return { from: h[i], steps: h.length - 1 - i, dir };
+}
+
+export function visitReason(h: Result[]): VisitReason {
+  const last = h[h.length - 1];
+  const s = resultStatus(last);
+  const side = s === "Out of range" ? outSide(last) : null;
+  const q = trendQuality(h);
+  const streak = streakStart(h);
+  const first = h[0];
+
+  let detail = h.length === 1 ? "one result so far" : "";
+  const earlierAllIn = h.length > 1 && h.slice(0, -1).every((r) => resultStatus(r) !== "Out of range");
+  if (side && earlierAllIn) detail = `first time ${side === "above" ? "high" : "low"}`;
+  else if (q === "improving" && h.length > 1) detail = `${last.value < first.value ? "down" : "up"} from ${formatValue(first.value, h)} in ${year(first.reportDate)}`;
+  else if (streak) {
+    const word = streak.dir === "up" ? "rising" : "falling";
+    detail = `${word} since ${year(streak.from.reportDate)}`;
+  }
+
+  if (side) {
+    const just = justOutside(last, side);
+    const label = `${just ? "Just " + side : side === "above" ? "Above" : "Below"} range`;
+    return { label: label[0].toUpperCase() + label.slice(1), detail, tone: just ? "watch" : "out" };
+  }
+  if (s === "Out of range") return { label: "Flagged by the lab", detail, tone: "out" };
+  if (q === "improving" && h.length > 1) return { label: "Improving", detail, tone: "ok" };
+  return { label: "Near the limit", detail, tone: "watch" };
+}
+
+// Marker-specific first questions. Keys are lower-case names with no punctuation.
+type QCtx = { n: string; v: string; side: "above" | "below" | null; near: boolean };
+const SPECIFIC: [string[], (c: QCtx) => string][] = [
+  [["hba1c"], () => "Does that put me in the prediabetes range, and what would bring it down?"],
+  [["glucose", "glucose fasting", "fasting glucose"], (c) => `Was the ${c.v} a fasting test? If so, should we look at it together with my HbA1c?`],
+  [["ldl cholesterol", "ldl"], () => "What LDL target is right for me, given my other risks?"],
+  [["hdl cholesterol", "hdl"], (c) => (c.side === "below" ? "What would help raise my HDL?" : "Is my HDL where you'd like it?")],
+  [["triglycerides"], () => "Was that a fasting sample, and what would help bring it down?"],
+  [["cholesterol total", "total cholesterol", "cholesterol"], () => "How does my total cholesterol fit with my LDL and HDL?"],
+  [["alt", "ast"], () => "Could any of my medications, supplements or alcohol be playing a part?"],
+  [["vitamin d"], (c) => (c.side === "below" || c.near ? "Should I take a supplement, and at what dose?" : "Should I change my vitamin D supplement dose?")],
+  [["creatinine", "egfr", "bun", "urea nitrogen"], () => "What does this say about my kidney function? Should we check it again?"],
+  [["tsh"], () => "Should we check my thyroid further, like a free T4?"],
+  [["albumin"], () => "Is this worth rechecking, or could it be diet or hydration?"],
+  [["potassium", "sodium", "chloride", "co2", "carbon dioxide"], () => "Could my medications or hydration explain it? Should we recheck?"],
+  [["hemoglobin", "hematocrit", "ferritin", "iron"], () => "Could this mean low iron or anemia? Should we run more tests?"],
+  [["vitamin b12", "b12"], () => "Should I take B12, and could any of my medications affect it?"],
+];
+const keyOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+function firstQuestion(h: Result[], name: string): string {
+  const last = h[h.length - 1];
+  const n = inSentence(name);
+  const v = formatValue(last.value, h);
+  const s = resultStatus(last);
+  const side = s === "Out of range" ? outSide(last) : null;
+  const first = h[0];
+  const intro =
+    h.length > 1 && first.value !== last.value
+      ? `My ${n} went from ${formatValue(first.value, h)} to ${v} since ${year(first.reportDate)}.`
+      : `My ${n} is ${v}${side ? `, ${justOutside(last, side) ? "a little " : ""}${side} the normal range` : ""}.`;
+  const hit = SPECIFIC.find(([keys]) => keys.includes(keyOf(name)));
+  if (hit) return `${intro} ${hit[1]({ n, v, side, near: s === "Near edge" })}`;
+  if (side && justOutside(last, side)) return `${intro} Is that worth rechecking, or is it normal variation?`;
+  if (side) return `${intro} What could cause a ${side === "above" ? "high" : "low"} ${n}, and does it need follow-up?`;
+  return `${intro} It's close to the limit. Is that worth watching?`;
+}
+
+// Three doctor questions, chosen from the marker, the reading and the trend (rules, not AI).
 export function doctorQuestions(results: Result[], m: Marker): string[] {
   const h = historyFor(results, m.name);
   if (h.length === 0) return [];
-  const last = h[h.length - 1];
-  const s = resultStatus(last);
-  const trend = trendArrow(h);
   const n = inSentence(m.name);
-  const qs: string[] = [];
-  if (s !== "In range") qs.push(`What does my latest ${n} result mean for me?`);
-  if (trend === "up") qs.push(`Why has my ${n} been rising, and what could help?`);
-  if (trend === "down") qs.push(`Why has my ${n} been falling, and should I check it again?`);
+  const q = trendQuality(h);
+  const trend = trendArrow(h);
+  const qs = [firstQuestion(h, m.name)];
+  if (q === "improving") qs.push(`What's likely helping my ${n}, and should I keep doing the same?`);
+  else if (trend === "up") qs.push(`What could be pushing my ${n} up, and what could help?`);
+  else if (trend === "down") qs.push(`What could be pulling my ${n} down, and what could help?`);
   qs.push(`When should I repeat the ${n} test?`);
   qs.push(`Is my ${n} in the range you'd like to see for me?`);
   return qs.slice(0, 3);
 }
 
-export function visitPrepItems(results: Result[]): { marker: Marker; questions: string[] }[] {
+export function visitPrepItems(results: Result[]): { marker: Marker; questions: string[]; latest: Result; reason: VisitReason }[] {
   const flags = radarFlags(results);
   return allMarkers(results).flatMap((m) => {
-    const last = latest(results, m.name);
+    const h = historyFor(results, m.name);
+    const last = h[h.length - 1];
     if (!last) return [];
     const s = resultStatus(last);
     // Out of range, on the watch list, or near a limit and not getting better.
     const flagged =
       s === "Out of range" ||
       flags.some((f) => f.markerName === m.name) ||
-      (s === "Near edge" && !movingAwayFromLimit(historyFor(results, m.name)));
-    return flagged ? [{ marker: m, questions: doctorQuestions(results, m) }] : [];
+      (s === "Near edge" && !movingAwayFromLimit(h));
+    return flagged ? [{ marker: m, questions: doctorQuestions(results, m), latest: last, reason: visitReason(h) }] : [];
   });
 }
 
