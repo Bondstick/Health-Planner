@@ -1093,7 +1093,9 @@ function HandEntry({ onSave }: { onSave: (rows: Result[]) => void }) {
   ]);
 
   const hasValue = rows.some((r) => r.value !== "");
-  const valid = Boolean(reportDate && clinicName && hasValue);
+  const today = todayIso();
+  const future = Boolean(reportDate) && reportDate > today;
+  const valid = Boolean(reportDate && clinicName && hasValue) && !future;
   const missing = [
     !reportDate && "a report date",
     !clinicName && "a clinic or lab name",
@@ -1121,8 +1123,9 @@ function HandEntry({ onSave }: { onSave: (rows: Result[]) => void }) {
   return (
     <div className="card">
       <label>Report date
-        <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+        <input type="date" value={reportDate} max={today} onChange={(e) => setReportDate(e.target.value)} />
       </label>
+      {future && <p className="note error">The report date can't be after today.</p>}
       <label>Clinic or lab
         <input value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="e.g. Maple Ridge Clinic" />
       </label>
@@ -1150,7 +1153,7 @@ function HandEntry({ onSave }: { onSave: (rows: Result[]) => void }) {
         </button>
         <button className="btn" disabled={!valid} onClick={save}>Save report</button>
       </div>
-      {!valid && (
+      {!valid && missing.length > 0 && (
         <p className="note">To save, add {missing.join(", ")}.</p>
       )}
     </div>
