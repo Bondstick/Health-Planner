@@ -2,12 +2,17 @@
 // POST { marker, unit, low, high, readings: [{date, value}], facts: [string] }
 // Returns { actionable: string }.
 
+import { requireUser, takeAiCall } from "./_lib/guard.js";
+
 const MAX_FACT = 400;
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Use POST" });
   }
+
+  const user = await requireUser(req, res);
+  if (!user) return;
 
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
@@ -50,6 +55,8 @@ export default async function handler(req, res) {
   ].join("\n");
 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  if (!(await takeAiCall(user, res))) return;
+
   let upstream;
   try {
     upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

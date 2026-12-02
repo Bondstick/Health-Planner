@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { aiFetch } from "./lib/aiFetch";
 import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, type User } from "firebase/auth";
 import { MARKERS, allMarkers, findMarker, markerFor, rangeLabel } from "./lib/markers";
 import { isOnlySample, mergeResults } from "./lib/storage";
@@ -467,17 +468,13 @@ function Actionable({ m, points, facts }: { m: Marker; points: Result[]; facts: 
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/trends", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          marker: m.name,
-          unit: latestRow?.unit ?? m.unit,
-          low: latestRow?.referenceLow ?? null,
-          high: latestRow?.referenceHigh ?? null,
-          readings: points.map((p) => ({ date: p.reportDate, value: p.value })),
-          facts,
-        }),
+      const res = await aiFetch("/api/trends", {
+        marker: m.name,
+        unit: latestRow?.unit ?? m.unit,
+        low: latestRow?.referenceLow ?? null,
+        high: latestRow?.referenceHigh ?? null,
+        readings: points.map((p) => ({ date: p.reportDate, value: p.value })),
+        facts,
       });
       const data = await res.json();
       if (!res.ok || !data.actionable) throw new Error(data.error || "Could not generate");
@@ -881,11 +878,7 @@ function FiveYearStory({ results }: { results: Result[] }) {
     setErr(null);
     try {
       const markers = markerSummaries(results).map((m) => ({ ...m, trend: m.trend ?? "Not enough reports to show a trend." }));
-      const res = await fetch("/api/story", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markers }),
-      });
+      const res = await aiFetch("/api/story", { markers });
       const data = await res.json();
       if (!res.ok || !data.story) throw new Error(data.error || "Could not build the story");
       setStory(data.story);
@@ -963,16 +956,12 @@ function VisitSummary({
     setErr(null);
     try {
       const markers = markerSummaries(results).map((m) => ({ ...m, trend: m.trend ?? "Not enough reports to show a trend." }));
-      const res = await fetch("/api/visit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          markers,
-          medications: meds
-            .map((d) => ({ name: d.name, dose: [d.dose, d.frequency].filter(Boolean).join(", "), startDate: "" })),
-          lifestyle,
-          questions: questions.slice(0, 20),
-        }),
+      const res = await aiFetch("/api/visit", {
+        markers,
+        medications: meds
+          .map((d) => ({ name: d.name, dose: [d.dose, d.frequency].filter(Boolean).join(", "), startDate: "" })),
+        lifestyle,
+        questions: questions.slice(0, 20),
       });
       const data = await res.json();
       if (!res.ok || !data.summary) throw new Error(data.error || "Could not generate");

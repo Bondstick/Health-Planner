@@ -1,6 +1,8 @@
 // "Explain with AI": a short, generic explanation of what a lab marker is.
 // Only the marker name and unit leave the device, never the person's values or name.
 
+import { aiFetch } from "./aiFetch";
+
 export type MarkerExplanation = {
   what: string;
   high: string;
@@ -50,11 +52,7 @@ export function readCachedExplanation(name: string): MarkerExplanation | null {
 }
 
 export async function fetchExplanation(name: string, unit: string): Promise<MarkerExplanation> {
-  const res = await fetch("/api/explain", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ marker: name, unit }),
-  });
+  const res = await aiFetch("/api/explain", { marker: name, unit });
   const data = await res.json().catch(() => ({}));
   const exp = res.ok ? parseExplanation(data.explanation) : null;
   if (!exp) throw new Error(data.error || "Could not explain");

@@ -2,6 +2,8 @@
 // POST { marker, unit } -> { explanation: { what, high, low, factors } }
 // Only the marker name and unit are sent: no values, names or dates.
 
+import { requireUser, takeAiCall } from "./_lib/guard.js";
+
 // Marker names come from lab reports; keep only what a name can sensibly hold.
 export function cleanMarkerName(name) {
   if (typeof name !== "string") return null;
@@ -66,6 +68,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Use POST" });
   }
 
+  const user = await requireUser(req, res);
+  if (!user) return;
+
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
     return res.status(500).json({ error: "AI is not configured" });
@@ -84,6 +89,8 @@ export default async function handler(req, res) {
   const unit = cleanUnit(body.unit);
 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  if (!(await takeAiCall(user, res))) return;
+
   let upstream;
   try {
     upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

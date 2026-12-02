@@ -41,6 +41,21 @@ service cloud.firestore {
           && request.resource.data.notes is string && request.resource.data.notes.size() <= 500;
       }
 
+      // Count of AI requests per day, written only by the AI functions (as this user) to enforce
+      // the daily limit. The document id is the UTC date (YYYY-MM-DD). The count can only go up
+      // by one at a time and can't be deleted, so the limit can't be reset from the app.
+      match /aiUsage/{date} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['count'])
+          && request.resource.data.count == 1;
+        allow update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['count'])
+          && request.resource.data.count == resource.data.count + 1
+          && request.resource.data.count <= 1000;
+      }
+
       // One snapshot of current habits per day; the document id is the date (YYYY-MM-DD).
       match /lifestyle/{date} {
         function optNum(v, max) {
