@@ -305,7 +305,6 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 
 /* Floating bottom bar */
 .bottom-nav { bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: 396px; border: 1px solid #e4e8ec; border-radius: 22px; background: rgba(255,255,255,.96); box-shadow: 0 10px 24px -10px rgba(15,37,64,.3); overflow: hidden; }
-.nav-btn.active::before { content: ""; display: block; width: 5px; height: 5px; border-radius: 5px; background: #1d5fb8; margin: 0 auto 3px; }
 
 /* Login on wider screens: keep the form a phone-width column. */
 @media (min-width: 768px) {
