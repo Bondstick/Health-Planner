@@ -721,7 +721,7 @@ body.sheet-open { overflow: hidden; }
   .home-side .metric-grid { grid-template-columns: repeat(2, 1fr); }
   .marker-line { max-width: 560px; }
   /* Reading pages keep a comfortable line length. */
-  .content > section > :not(.page-hero):not(.home-hero):not(.home-cols):not(.marker-cols) { max-width: 880px; }
+  .content > section > :not(.page-hero):not(.home-hero):not(.home-cols):not(.marker-cols):not(.sheet-backdrop) { max-width: 880px; }
 }
 
 /* Compact Key metrics tiles (phone): chart beside the value, chip + "since" on one line. */
@@ -743,4 +743,19 @@ body.sheet-open { overflow: hidden; }
   .metric-mid { display: block; }
   .sparkline.spark-mini, .metric-since { display: none; }
   .sparkline.spark-wide { display: block; }
+}
+
+/* Desktop My Data: the sidebar menu stays clear while a form is open.
+   1024-1199px: the form is centred over the page area only.
+   1200px and up: the My Data list stays visible and the form opens beside it, nothing dimmed. */
+@media (min-width: 1024px) {
+  .data-backdrop { left: 248px; padding-left: 0; }
+  .data-row.picked { background: #eaf2fd; box-shadow: inset 3px 0 0 #1d5fb8; }
+}
+@media (min-width: 1200px) {
+  .content > section > .data-list, .content > section > .data-group { max-width: 420px !important; }
+  .data-backdrop { left: 728px; right: 36px; top: 176px; bottom: 24px; padding: 0; background: transparent; align-items: flex-start; justify-content: flex-start; pointer-events: none; animation: none; }
+  .data-backdrop > .data-sheet { pointer-events: auto; width: 100%; max-width: 676px; max-height: 100%; border-radius: 20px; border: 1px solid #e6ebf1; box-shadow: 0 18px 40px -24px rgba(15,37,64,.45); animation: coach-fade .16s ease-out; }
+  .data-backdrop > .data-sheet > .coach-grab { display: none; }
+  body.sheet-open { overflow: auto; }
 }
