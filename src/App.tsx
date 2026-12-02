@@ -644,8 +644,10 @@ function Actionable({ m, points, facts }: { m: Marker; points: Result[]; facts: 
         readings: points.map((p) => ({ date: p.reportDate, value: p.value })),
         facts,
       });
-      const data = await res.json();
-      if (!res.ok || !data.actionable) throw new Error(data.error || "Could not generate");
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) throw new Error("Your sign-in has expired. Sign out, sign back in, then try again.");
+      if (res.status === 429 && data.error) throw new Error(data.error);
+      if (!res.ok || !data.actionable) throw new Error("");
       setText(data.actionable);
       try {
         if (cacheKey) localStorage.setItem(cacheKey, data.actionable);
@@ -653,16 +655,18 @@ function Actionable({ m, points, facts }: { m: Marker; points: Result[]; facts: 
         // Storage blocked: the text still shows for this visit.
       }
     } catch (e) {
-      setErr(`Could not generate right now (${(e as Error).message}).`);
+      setErr((e as Error).message || "Couldn't generate advice right now. Please try again in a minute.");
     } finally {
       setBusy(false);
     }
   }
 
   if (text) return <span>{text}</span>;
+  // Advice compares readings over time, so one result isn't enough. Say so instead of showing a dead button.
+  if (points.length < 2) return <span className="muted">Advice needs at least 2 results from the last 5 years.</span>;
   return (
     <span>
-      <button className="link" onClick={generate} disabled={busy || points.length < 2}>
+      <button className="link" onClick={generate} disabled={busy}>
         {busy ? "Generating…" : "Generate advice"}
       </button>
       {err && <span className="muted"> {err}</span>}
@@ -825,14 +829,12 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/report", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Personal details are taken out before the text leaves this device.
-        body: JSON.stringify({ text: scrubText(text, personName), answers: nextAnswers }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not read the report");
+      // Personal details are taken out before the text leaves this device.
+      const res = await aiFetch("/api/report", { text: scrubText(text, personName), answers: nextAnswers });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) throw new Error("Your sign-in has expired. Sign out, sign back in, then try again.");
+      if (res.status === 429 && data.error) throw new Error(data.error);
+      if (!res.ok) throw new Error("");
       setAnswers(nextAnswers);
       if (data.status === "needs_info") {
         setQuestions(data.questions);
@@ -851,7 +853,7 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
         });
       }
     } catch (e) {
-      setErr(`Could not read the report right now (${(e as Error).message}).`);
+      setErr((e as Error).message && !(e instanceof TypeError) ? (e as Error).message : "Couldn't read the report right now. Please try again in a minute.");
     } finally {
       setBusy(false);
     }
@@ -1262,7 +1264,7 @@ function VisitSummary({
         // Storage blocked: the summary still shows for this visit.
       }
     } catch (e) {
-      setErr(`Could not generate right now (${(e as Error).message}).`);
+      setErr((e as Error).message || "Couldn't generate advice right now. Please try again in a minute.");
     } finally {
       setBusy(false);
     }
