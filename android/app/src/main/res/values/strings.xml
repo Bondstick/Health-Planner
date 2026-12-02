@@ -5,5 +5,5 @@
     <string name="package_name">com.bondstick.healthplanner</string>
     <string name="custom_url_scheme">com.bondstick.healthplanner</string>
     <!-- Shown by Health Connect when someone taps "Privacy policy" for this app. -->
-    <string name="health_connect_privacy_policy_url">https://health-planner-five.vercel.app/terms</string>
+    <string name="health_connect_privacy_policy_url">https://nofr-eight.vercel.app/terms</string>
 </resources>
