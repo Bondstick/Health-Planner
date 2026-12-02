@@ -333,11 +333,11 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
 .ai-card { position: relative; overflow: visible; margin-top: 26px !important; padding-top: 20px !important; border: 2px solid transparent !important;
   background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #4f8df7, #8b5cf6, #36c28a) border-box !important;
   box-shadow: 0 10px 30px -12px rgba(139,92,246,.45) !important; }
-/* Floating "AI · Gemini" badge on the card's top edge. */
-.ai-card::before { content: "AI · Gemini"; position: absolute; top: -14px; left: 14px; display: inline-flex; align-items: center;
-  padding: 5px 11px 5px 28px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.2; color: #fff; white-space: nowrap;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M12 0C12.6 6.2 17.8 11.4 24 12C17.8 12.6 12.6 17.8 12 24C11.4 17.8 6.2 12.6 0 12C6.2 11.4 11.4 6.2 12 0Z'/%3E%3C/svg%3E") no-repeat 9px center / 13px 13px, linear-gradient(90deg, #4f8df7, #8b5cf6);
-  box-shadow: 0 6px 14px -6px rgba(139,92,246,.8); }
+/* Small floating "✦ AI" tag on the card's top edge: sparkle + "AI", quiet white pill. */
+.ai-card::before { content: "AI"; position: absolute; top: -12px; left: 14px; display: inline-flex; align-items: center;
+  padding: 4px 10px 4px 25px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.2; color: #16324f; white-space: nowrap;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f8df7'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M12 0C12.6 6.2 17.8 11.4 24 12C17.8 12.6 12.6 17.8 12 24C11.4 17.8 6.2 12.6 0 12C6.2 11.4 11.4 6.2 12 0Z'/%3E%3C/svg%3E") no-repeat 9px center / 12px 12px; border: 1px solid #dfe6f0;
+  box-shadow: 0 4px 10px -6px rgba(22,50,79,.35); }
 .home-dark .btn { border-radius: 14px; }
 .home-dark .btn:not(.secondary):not(.danger) { box-shadow: 0 8px 18px -8px rgba(29,95,184,.6); }
 .home-dark .btn.secondary { background: #eef3f9; color: #16324f; }
@@ -394,7 +394,8 @@ textarea { width: 100%; padding: 12px; border: 1px solid #c9d1d9; border-radius:
   border-top: 3px solid transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #4f8df7, #8b5cf6, #36c28a) border-box; box-shadow: 0 -20px 40px -20px rgba(11,28,48,.5); animation: coach-up .24s cubic-bezier(.2,.8,.2,1); }
 .coach-grab { width: 40px; height: 5px; border-radius: 3px; background: #dfe4ea; margin: 2px auto 8px; }
 .coach-head { display: flex; justify-content: space-between; align-items: center; }
-.coach-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; background: linear-gradient(90deg, #4f8df7, #8b5cf6); }
+.coach-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: #16324f; background: #fff; border: 1px solid #dfe6f0; }
+.coach-badge svg { color: #6b6ff2; }
 .coach-close { background: #eef3f9; border: 0; width: 34px; height: 34px; border-radius: 50%; font-size: 22px; line-height: 1; color: #5b6b7d; cursor: pointer; }
 .coach-title-row { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
 .coach-title-row h2 { margin: 0; font-size: 18px; font-weight: 700; color: #16324f; }

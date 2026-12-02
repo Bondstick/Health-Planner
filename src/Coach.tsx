@@ -190,7 +190,7 @@ function CoachSheet({
       <div ref={sheetRef} className="coach-sheet" role="dialog" aria-modal="true" aria-labelledby="coach-title" onClick={(e) => e.stopPropagation()}>
         <div className="coach-grab" aria-hidden="true" />
         <div className="coach-head">
-          <span className="coach-badge"><Spark size={12} />AI · Gemini</span>
+          <span className="coach-badge"><Spark size={12} />AI</span>
           <button ref={closeRef} className="coach-close" onClick={onClose} aria-label="Close">×</button>
         </div>
 

@@ -447,9 +447,6 @@ function Home({
       <MedicationsCard state={medications} readOnly />
       <LifestyleCard state={habits} readOnly />
 
-      <h2 className="section-title">Timeline</h2>
-      <TimelineList results={results} />
-
       <p className="note">Optimal ranges are placeholders. Verify against your lab's report and a clinical source before real use.</p>
     </section>
   );
@@ -481,37 +478,6 @@ function Sparkline({ points, tone }: { points: Result[]; tone: string }) {
       {points.length > 1 && <polyline className="spark-line" points={line} />}
       <circle className="spark-dot" cx={x(points.length - 1)} cy={y(last.value)} r="3.6" />
     </svg>
-  );
-}
-
-function TimelineList({ results }: { results: Result[] }) {
-  const [showAll, setShowAll] = useState(false);
-  const groups = new Map<string, { date: string; clinic: string; count: number }>();
-  results.forEach((r) => {
-    const key = r.reportDate + "|" + r.clinicName;
-    const g = groups.get(key) ?? { date: r.reportDate, clinic: r.clinicName, count: 0 };
-    g.count += 1;
-    groups.set(key, g);
-  });
-  const allRows = [...groups.values()].sort((a, b) => b.date.localeCompare(a.date));
-  const rows = showAll ? allRows : allRows.slice(0, 5);
-  return (
-    <div className="card">
-      {rows.map((g) => (
-        <div className="timeline-row" key={g.date + g.clinic}>
-          <span>
-            <strong>{g.date}</strong>
-            <small>{g.clinic}</small>
-          </span>
-          <span className="muted">{g.count} markers</span>
-        </div>
-      ))}
-      {allRows.length > 5 && (
-        <button className="link more-link" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? "Show less" : `More (${allRows.length - 5} more)`}
-        </button>
-      )}
-    </div>
   );
 }
 
