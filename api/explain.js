@@ -98,7 +98,7 @@ export default async function handler(req, res) {
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         contents: [{ parts: [{ text: buildExplainPrompt(marker, unit) }] }],
-        generationConfig: { maxOutputTokens: 1024, temperature: 0.2, responseMimeType: "application/json" },
+        generationConfig: { ...(/flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), maxOutputTokens: 1024, temperature: 0.2, responseMimeType: "application/json" },
       }),
     });
   } catch {

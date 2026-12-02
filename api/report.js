@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: pdf ? 8000 : 2000, temperature: 0, responseMimeType: "application/json" },
+        generationConfig: { ...(/flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), maxOutputTokens: pdf ? 8000 : 4000, temperature: 0, responseMimeType: "application/json" },
       }),
     });
   } catch {
@@ -94,7 +94,10 @@ export default async function handler(req, res) {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return res.status(502).json({ error: "The AI reply could not be read. Try again." });
+    const cut = data?.candidates?.[0]?.finishReason === "MAX_TOKENS";
+    return res.status(502).json({
+      error: cut ? "That report is too long to read in one go. Try pasting fewer results at a time." : "The AI reply could not be read. Try again.",
+    });
   }
 
   if (parsed.status === "needs_info" && !pdf) {

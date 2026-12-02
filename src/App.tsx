@@ -844,7 +844,7 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) throw new Error("Your sign-in has expired. Sign out, sign back in, then try again.");
       if (res.status === 429 && data.error) throw new Error(data.error);
-      if (!res.ok) throw new Error("");
+      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "");
       setAnswers(nextAnswers);
       if (data.status === "needs_info") {
         setQuestions(data.questions);
