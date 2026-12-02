@@ -825,14 +825,12 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/report", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Personal details are taken out before the text leaves this device.
-        body: JSON.stringify({ text: scrubText(text, personName), answers: nextAnswers }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not read the report");
+      // Personal details are taken out before the text leaves this device.
+      const res = await aiFetch("/api/report", { text: scrubText(text, personName), answers: nextAnswers });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) throw new Error("Your sign-in has expired. Sign out, sign back in, then try again.");
+      if (res.status === 429 && data.error) throw new Error(data.error);
+      if (!res.ok) throw new Error("");
       setAnswers(nextAnswers);
       if (data.status === "needs_info") {
         setQuestions(data.questions);
@@ -851,7 +849,7 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
         });
       }
     } catch (e) {
-      setErr(`Could not read the report right now (${(e as Error).message}).`);
+      setErr((e as Error).message && !(e instanceof TypeError) ? (e as Error).message : "Couldn't read the report right now. Please try again in a minute.");
     } finally {
       setBusy(false);
     }
