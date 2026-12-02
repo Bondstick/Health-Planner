@@ -90,7 +90,7 @@ export function ImportReview({
                     <input type="checkbox" checked={r.include} aria-label={`Include ${r.markerName} ${r.reportDate}`} onChange={(e) => update(i, { include: e.target.checked })} />
                     <span className="rr-date">
                       {(r.reportDate && friendlyDate(r.reportDate)) || (
-                        <input type="date" aria-label={`Date for ${r.markerName}`} value={r.reportDate} onChange={(e) => update(i, { reportDate: e.target.value })} />
+                        <input type="date" max={new Date().toLocaleDateString("en-CA")} aria-label={`Date for ${r.markerName}`} value={r.reportDate} onChange={(e) => update(i, { reportDate: e.target.value })} />
                       )}
                       {r.printedName !== r.markerName && <small className="printed-name">{r.printedName}</small>}
                       {r.duplicate && <small className="printed-name">Already saved</small>}

@@ -489,7 +489,10 @@ function Home({
   const clinics = new Set(results.map((r) => r.clinicName.trim().toLowerCase()).filter(Boolean)).size;
   const markerCount = allMarkers(results).length;
   const years = new Set(results.map((r) => r.reportDate.slice(0, 4))).size;
-  const lastUpdated = results.map((r) => r.reportDate).sort().slice(-1)[0];
+  // A result dated after today is almost always a typo or test data: don't let it set "Updated", and point it out.
+  const today = todayIso();
+  const future = results.filter((r) => r.reportDate.slice(0, 10) > today);
+  const lastUpdated = results.map((r) => r.reportDate).filter((d) => d.slice(0, 10) <= today).sort().slice(-1)[0] ?? "";
   const shown = allMarkers(results).filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
@@ -526,8 +529,15 @@ function Home({
 
       <div className="section-head">
         <h2 className="section-title">Key metrics</h2>
-        <span className="muted">Updated {formatDay(lastUpdated)}</span>
+        {lastUpdated && <span className="muted">Updated {formatDay(lastUpdated)}</span>}
       </div>
+      {future.length > 0 && (
+        <p className="future-note">
+          {future.length === 1 ? "1 result has" : `${future.length} results have`} a date after today:{" "}
+          {future.slice(0, 3).map((r) => `${r.markerName} on ${friendlyDate(r.reportDate)}`).join(", ")}
+          {future.length > 3 ? "…" : ""}. Tap the metric and check its Table.
+        </p>
+      )}
       <div className="metric-grid">
         {shown.map((m) => {
           const h = historyFor(results, m.name);
@@ -1083,7 +1093,9 @@ function HandEntry({ onSave }: { onSave: (rows: Result[]) => void }) {
   ]);
 
   const hasValue = rows.some((r) => r.value !== "");
-  const valid = Boolean(reportDate && clinicName && hasValue);
+  const today = todayIso();
+  const future = Boolean(reportDate) && reportDate > today;
+  const valid = Boolean(reportDate && clinicName && hasValue) && !future;
   const missing = [
     !reportDate && "a report date",
     !clinicName && "a clinic or lab name",
@@ -1111,8 +1123,9 @@ function HandEntry({ onSave }: { onSave: (rows: Result[]) => void }) {
   return (
     <div className="card">
       <label>Report date
-        <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+        <input type="date" value={reportDate} max={today} onChange={(e) => setReportDate(e.target.value)} />
       </label>
+      {future && <p className="note error">The report date can't be after today.</p>}
       <label>Clinic or lab
         <input value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="e.g. Maple Ridge Clinic" />
       </label>
@@ -1140,7 +1153,7 @@ function HandEntry({ onSave }: { onSave: (rows: Result[]) => void }) {
         </button>
         <button className="btn" disabled={!valid} onClick={save}>Save report</button>
       </div>
-      {!valid && (
+      {!valid && missing.length > 0 && (
         <p className="note">To save, add {missing.join(", ")}.</p>
       )}
     </div>
