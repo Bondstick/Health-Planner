@@ -695,7 +695,8 @@ body.sheet-open { overflow: hidden; }
   .home-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
   .home-side > :first-child { margin-top: 0; }
   .metric-grid { grid-template-columns: repeat(3, 1fr); }
-  .home-dark .search { max-width: 420px; }
+  .home-dark .search { width: 100%; max-width: none; margin: 0 0 4px; }
+  .home-main .section-head .section-title { margin-top: 6px; }
 
   /* Marker page: chart on the left, AI cards on the right. */
   .marker-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
