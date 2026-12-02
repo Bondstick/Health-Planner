@@ -489,7 +489,10 @@ function Home({
   const clinics = new Set(results.map((r) => r.clinicName.trim().toLowerCase()).filter(Boolean)).size;
   const markerCount = allMarkers(results).length;
   const years = new Set(results.map((r) => r.reportDate.slice(0, 4))).size;
-  const lastUpdated = results.map((r) => r.reportDate).sort().slice(-1)[0];
+  // A result dated after today is almost always a typo or test data: don't let it set "Updated", and point it out.
+  const today = todayIso();
+  const future = results.filter((r) => r.reportDate.slice(0, 10) > today);
+  const lastUpdated = results.map((r) => r.reportDate).filter((d) => d.slice(0, 10) <= today).sort().slice(-1)[0] ?? "";
   const shown = allMarkers(results).filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
@@ -526,8 +529,15 @@ function Home({
 
       <div className="section-head">
         <h2 className="section-title">Key metrics</h2>
-        <span className="muted">Updated {formatDay(lastUpdated)}</span>
+        {lastUpdated && <span className="muted">Updated {formatDay(lastUpdated)}</span>}
       </div>
+      {future.length > 0 && (
+        <p className="future-note">
+          {future.length === 1 ? "1 result has" : `${future.length} results have`} a date after today:{" "}
+          {future.slice(0, 3).map((r) => `${r.markerName} on ${friendlyDate(r.reportDate)}`).join(", ")}
+          {future.length > 3 ? "…" : ""}. Tap the metric and check its Table.
+        </p>
+      )}
       <div className="metric-grid">
         {shown.map((m) => {
           const h = historyFor(results, m.name);
