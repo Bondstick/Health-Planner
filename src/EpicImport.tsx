@@ -274,7 +274,7 @@ export function EpicImport({
             <ImportReview
               rows={review.rows}
               setRows={(rows) => update({ ...review, rows })}
-              initialClinic={review.server?.portal ?? "MyChart"}
+              initialClinic={review.server?.name ?? "MyChart"}
               note={review.labNote}
               onSave={(rows) => { onSave(rows); update({ ...review, rows: null, labNote: undefined }); }}
               onCancel={() => update({ ...review, rows: null, labNote: undefined })}

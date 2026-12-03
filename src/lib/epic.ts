@@ -384,12 +384,14 @@ async function searchAll<T>(s: EpicSession, type: string, params: Record<string,
 }
 
 export function fetchLabObservations(s: EpicSession): Promise<FhirObservation[]> {
-  return searchAll<FhirObservation>(s, "Observation", { category: "laboratory" }, "lab results");
+  // Oracle Health sends 10 a page unless asked, which makes a long history slow: ask for 100.
+  const params: Record<string, string> = s.server.vendor === "oracle" ? { category: "laboratory", _count: "100" } : { category: "laboratory" };
+  return searchAll<FhirObservation>(s, "Observation", params, "lab results");
 }
 
 export function fetchActiveMedicationRequests(s: EpicSession): Promise<FhirMedicationRequest[]> {
   // Oracle Health is asked for all of them; only active ones are kept further on.
-  const params: Record<string, string> = s.server.vendor === "oracle" ? {} : { status: "active" };
+  const params: Record<string, string> = s.server.vendor === "oracle" ? { _count: "100" } : { status: "active" };
   return searchAll<FhirMedicationRequest>(s, "MedicationRequest", params, "medications");
 }
 
