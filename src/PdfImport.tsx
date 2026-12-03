@@ -22,9 +22,11 @@ type State =
 export function PdfImport({
   existing,
   onSave,
+  onShowResults,
   personName,
   autoPick = false,
 }: {
+  onShowResults: () => void;
   autoPick?: boolean; // open the file picker right away (from Home's "Import a PDF")
   existing: Result[];
   onSave: (rows: Result[]) => void;
@@ -130,8 +132,10 @@ export function PdfImport({
           setRows={(rows) => setState({ ...state, rows })}
           initialClinic={state.clinic}
           note={state.note}
-          onSave={(rows) => { onSave(rows); setState({ step: "idle" }); }}
+          onSave={onSave}
           onCancel={() => setState({ step: "idle" })}
+          onShowResults={onShowResults}
+          againLabel="Import another PDF"
         />
       )}
     </div>

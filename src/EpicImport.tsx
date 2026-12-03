@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ImportReview } from "./ImportReview";
+import { HospitalReview, ImportDone, type Review } from "./HospitalReview";
+import { DEFAULT_RANGE, applyRange } from "./lib/hospitalReview";
+import { toResults } from "./lib/importRows";
 import type { MedicationsState } from "./Medications";
 import {
   HOSPITALS,
@@ -18,25 +20,16 @@ import {
   observationsToRows,
   startEpicSignIn,
   tickLatest,
-  type EpicMedication,
 } from "./lib/epic";
-import { cleanMedication, medicationSummary } from "./lib/medications";
-import { toImportRows, type ImportRow } from "./lib/importRows";
+import { cleanMedication } from "./lib/medications";
+import { toImportRows } from "./lib/importRows";
 import type { Result } from "./lib/types";
 import { resultKey } from "./lib/storage";
 
 // The last review or error, kept while you visit other pages.
 let kept: State | null = null;
 
-type MedPick = EpicMedication & { include: boolean };
-
-type Review = {
-  rows: ImportRow[] | null; // null once saved or cancelled
-  labNote?: string;
-  meds: MedPick[] | null; // null once added or skipped
-  medNote?: string;
-  server?: HospitalServer;
-};
+type Done = { server?: HospitalServer; labs: number; meds: number; leftOut: number; problem?: string };
 
 // The hospital last picked, kept while you visit other pages.
 let keptPick: HospitalServer | null = null;
@@ -46,6 +39,7 @@ type State =
   | { step: "idle" }
   | { step: "working"; what: string; progress?: string }
   | { step: "review"; review: Review }
+  | { step: "done"; done: Done }
   | { step: "error"; message: string };
 
 // Connect hospital: MyChart (Epic) or MU Health Care (Oracle Health). Pick one,
@@ -56,12 +50,14 @@ export function EpicImport({
   existing,
   medications,
   onSave,
+  onShowResults,
   onDeleteResults,
 }: {
   uid: string;
   existing: Result[];
   medications: MedicationsState;
   onSave: (rows: Result[]) => void;
+  onShowResults: () => void;
   onDeleteResults: (clinicNames: string[]) => void;
 }) {
   const [state, setStateRaw] = useState<State>(() =>
@@ -84,8 +80,8 @@ export function EpicImport({
     kept = next.step === "review" || next.step === "error" ? next : null;
     setStateRaw(next);
   };
-  const [medErr, setMedErr] = useState<string | null>(null);
-  const [latestN, setLatestN] = useState("");
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   // Looking at the hospital list while a review waits ("‹ All hospitals").
   const [browsing, setBrowsing] = useState(() => browsingRef);
   const showList = (b: boolean) => {
@@ -123,7 +119,6 @@ export function EpicImport({
     forgetConnected(uid, h.id);
     bump((n) => n + 1);
   }
-  const [addingMeds, setAddingMeds] = useState(false);
   const started = useRef(false);
   // The import under way, so Cancel can stop it.
   const abortRef = useRef<AbortController | null>(null);
@@ -159,7 +154,8 @@ export function EpicImport({
       abortRef.current = null;
       const { rows, unreadable } = observationsToRows(obs);
       const review: Review = {
-        rows: rows.length ? toImportRows(rows, latest.current.existing, "epic") : null,
+        range: DEFAULT_RANGE,
+        rows: rows.length ? applyRange(toImportRows(rows, latest.current.existing, "epic"), DEFAULT_RANGE) : null,
         labNote: rows.length
           ? unreadable.length
             ? `Not added (no number): ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? "…" : ""}`
@@ -244,33 +240,44 @@ export function EpicImport({
       };
   }
 
-  // Close the review once both parts are saved or skipped.
-  function update(review: Review) {
-    if (review.rows === null && review.meds === null) showList(false);
-    setState(review.rows === null && review.meds === null ? { step: "idle" } : { step: "review", review });
-  }
-
-  async function addMeds(review: Review) {
+  // One Save for both: medications first (each is its own write), then the lab
+  // results. The window stays open and shows what was saved.
+  async function saveAll(review: Review) {
     const picked = (review.meds ?? []).filter((m) => m.include);
-    setAddingMeds(true);
-    setMedErr(null);
-    const failed: MedPick[] = [];
+    const rows = review.rows ?? [];
+    let results: Result[] = [];
+    if (rows.some((r) => r.include)) {
+      const out = toResults(rows, review.server?.name ?? "MyChart");
+      if (typeof out === "string") return setSaveErr(out);
+      results = out;
+    }
+    setSaving(true);
+    setSaveErr(null);
+    const failed: string[] = [];
     for (const m of picked) {
       const c = cleanMedication({ ...m.med, source: review.server?.id });
-      if (!("med" in c) || !(await medications.onSave(c.med))) failed.push(m);
+      if (!("med" in c) || !(await medications.onSave(c.med))) failed.push(m.med.name);
     }
-    setAddingMeds(false);
-    if (failed.length) {
-      setMedErr(`Couldn't add ${failed.map((m) => m.med.name).join(", ")}. Please try again.`);
-      update({ ...review, meds: failed });
-    } else {
-      update({ ...review, meds: null, medNote: `Added ${picked.length} ${picked.length === 1 ? "medication" : "medications"} to your list.` });
-    }
+    if (results.length) onSave(results);
+    setSaving(false);
+    const leftOut = rows.filter((r) => !r.include && !r.duplicate).length;
+    showList(false);
+    setState({
+      step: "done",
+      done: {
+        server: review.server,
+        labs: results.length,
+        meds: picked.length - failed.length,
+        leftOut,
+        problem: failed.length ? `Couldn't add ${failed.join(", ")}. Import again to try once more.` : undefined,
+      },
+    });
   }
 
   const review = state.step === "review" && !browsing ? state.review : null;
   const waitingReview = state.step === "review" && browsing ? state.review : null;
   const listing = state.step === "idle" || state.step === "error" || waitingReview !== null;
+  const done = state.step === "done" ? state.done : null;
 
   return (
     <div className="card report-card">
@@ -379,89 +386,29 @@ export function EpicImport({
         </>
       )}
       {review && (
-        <>
-          <button className="link hospital-back" onClick={() => showList(true)}>‹ All hospitals</button>
-          {review.server && <p className="hospital-review-for">{review.server.name}</p>}
-          <h3>Lab results</h3>
-          {review.rows ? (
-            <ImportReview
-              rows={review.rows}
-              setRows={(rows) => update({ ...review, rows })}
-              initialClinic={review.server?.name ?? "MyChart"}
-              note={review.labNote}
-              onSave={(rows) => {
-                const n = Array.isArray(rows) ? rows.length : 0;
-                update({ ...review, rows: null, labNote: `Saved ${n} ${n === 1 ? "result" : "results"}.` });
-                onSave(rows);
-              }}
-              onCancel={() => update({ ...review, rows: null, labNote: undefined })}
-            />
-          ) : (
-            <p className="muted">{review.labNote ?? "Done."}</p>
-          )}
-
-          <h3>Medications</h3>
-          {review.meds ? (
-            <div className="epic-meds">
-              {review.meds.length > 1 && (
-                <label className="meds-latest">
-                  Tick the latest
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={review.meds.length}
-                    placeholder="0"
-                    value={latestN}
-                    onChange={(e) => {
-                      setLatestN(e.target.value);
-                      const n = parseInt(e.target.value, 10);
-                      update({ ...review, meds: tickLatest(review.meds!, Number.isFinite(n) && n > 0 ? n : 0) });
-                    }}
-                    aria-label="How many of the latest medications to tick"
-                  />
-                  medications
-                  <span className="meds-latest-count">
-                    {review.meds.filter((m) => m.include).length} of {review.meds.length} ticked
-                  </span>
-                </label>
-              )}
-              <p className="muted small">Active medications in {review.server?.portal ?? "MyChart"}. Tick the ones to add to your list. You can edit them afterwards.</p>
-              {review.meds.map((m, i) => (
-                <label className="row epic-med" key={m.med.name}>
-                  <input
-                    type="checkbox"
-                    checked={m.include}
-                    onChange={(e) =>
-                      update({ ...review, meds: review.meds!.map((x, j) => (j === i ? { ...x, include: e.target.checked } : x)) })
-                    }
-                  />
-                  <span>
-                    <strong>{m.med.name}</strong>
-                    {medicationSummary(m.med) && <span className="muted"> · {medicationSummary(m.med)}</span>}
-                    {m.prescribed && <span className="muted small"> · prescribed {m.prescribed}</span>}
-                    {m.alreadyListed && <span className="muted small"> (already in your list)</span>}
-                  </span>
-                </label>
-              ))}
-              <div className="row">
-                <button
-                  className="btn"
-                  disabled={addingMeds || !review.meds.some((m) => m.include)}
-                  onClick={() => addMeds(review)}
-                >
-                  {addingMeds ? "Adding…" : `Add ${review.meds.filter((m) => m.include).length} ${review.meds.filter((m) => m.include).length === 1 ? "medication" : "medications"}`}
-                </button>
-                <button className="btn secondary" disabled={addingMeds} onClick={() => update({ ...review, meds: null, medNote: "Skipped." })}>
-                  Skip
-                </button>
-              </div>
-              {medErr && <p className="muted">{medErr}</p>}
-            </div>
-          ) : (
-            <p className="muted">{review.medNote ?? "Done."}</p>
-          )}
-        </>
+        <HospitalReview
+          review={review}
+          setReview={(r) => {
+            setSaveErr(null);
+            setState({ step: "review", review: r });
+          }}
+          saving={saving}
+          error={saveErr}
+          onSave={() => void saveAll(review)}
+          onBack={() => showList(true)}
+        />
+      )}
+      {done && (
+        <ImportDone
+          from={done.server?.name}
+          labs={done.labs}
+          meds={done.meds}
+          leftOut={done.leftOut}
+          problem={done.problem}
+          onShowResults={onShowResults}
+          onAgain={() => setState({ step: "idle" })}
+          againLabel="Back to hospitals"
+        />
       )}
     </div>
   );
@@ -494,7 +441,7 @@ export function whenText(iso: string): string {
 }
 
 // A review kept from before may be out of date: results saved since then show
-// as already saved and unticked, and a list that's all saved is closed.
+// as already saved and unticked.
 function refreshKept(s: State, existing: Result[]): State {
   if (s.step !== "review" || !s.review.rows) return s;
   const saved = new Set(existing.map(resultKey));
@@ -503,10 +450,7 @@ function refreshKept(s: State, existing: Result[]): State {
     const dup = Number.isFinite(v) && saved.has(resultKey({ markerName: r.markerName, reportDate: r.reportDate, value: v }));
     return dup ? { ...r, duplicate: true, include: false } : r;
   });
-  const review = rows.every((r) => r.duplicate)
-    ? { ...s.review, rows: null, labNote: "These results are saved." }
-    : { ...s.review, rows };
-  return { step: "review", review };
+  return { step: "review", review: { ...s.review, rows } };
 }
 
 // Disconnect: forget when this hospital was last imported (nofr keeps nothing else).
