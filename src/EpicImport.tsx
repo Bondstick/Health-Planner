@@ -113,7 +113,8 @@ export function EpicImport({
         review.medNote = `Couldn't get medications (${medReqs.message}).`;
       } else {
         const meds = medicationRequestsToMeds(medReqs, latest.current.meds);
-        if (meds.length) review.meds = meds.map((m) => ({ ...m, include: !m.alreadyListed }));
+        // Nothing is ticked to start: you tick them, or type how many of the latest to tick.
+        if (meds.length) review.meds = tickLatest(meds.map((m) => ({ ...m, include: false })), 0);
         else review.medNote = `${session.server.portal} didn't share any active medications.`;
       }
       const now = new Date().toISOString();
@@ -288,7 +289,7 @@ export function EpicImport({
           <h3>Medications</h3>
           {review.meds ? (
             <div className="epic-meds">
-              {review.meds.length > 5 && (
+              {review.meds.length > 1 && (
                 <label className="meds-latest">
                   Tick the latest
                   <input
@@ -296,12 +297,12 @@ export function EpicImport({
                     inputMode="numeric"
                     min={1}
                     max={review.meds.length}
-                    placeholder="all"
+                    placeholder="0"
                     value={latestN}
                     onChange={(e) => {
                       setLatestN(e.target.value);
                       const n = parseInt(e.target.value, 10);
-                      update({ ...review, meds: tickLatest(review.meds!, Number.isFinite(n) && n > 0 ? n : null) });
+                      update({ ...review, meds: tickLatest(review.meds!, Number.isFinite(n) && n > 0 ? n : 0) });
                     }}
                     aria-label="How many of the latest medications to tick"
                   />

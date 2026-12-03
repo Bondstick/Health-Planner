@@ -142,7 +142,8 @@ describe("Tick the latest N medications", () => {
     expect(out.filter((m) => m.include).map((m) => m.med.name)).toEqual(["B", "E"]);
   });
 
-  it("ticks every new one when no number is given", () => {
+  it("ticks none for 0 (the starting state) and every new one for null", () => {
+    expect(tickLatest(meds, 0).some((m) => m.include)).toBe(false);
     expect(tickLatest(meds, null).filter((m) => m.include).map((m) => m.med.name)).toEqual(["B", "E", "A", "C"]);
   });
 

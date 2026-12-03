@@ -532,7 +532,7 @@ export function medicationRequestsToMeds(reqs: FhirMedicationRequest[], existing
 }
 
 // "Tick the latest N": newest first (undated last), and only the N newest that
-// aren't already in your list stay ticked. No number (null) ticks all new ones.
+// aren't already in your list are ticked. 0 ticks none; null ticks every new one.
 export function tickLatest<T extends EpicMedication & { include: boolean }>(meds: T[], n: number | null): T[] {
   const sorted = [...meds].sort(
     (a, b) => (b.prescribed ?? "").localeCompare(a.prescribed ?? "") || a.med.name.localeCompare(b.med.name),
