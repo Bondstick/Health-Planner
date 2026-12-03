@@ -82,7 +82,7 @@ export function answer(question: string, results: Result[]): string {
 
   // Doctor visit
   if (/doctor|visit|ask|question/.test(q)) {
-    return "Open the Visit prep tab. It lists the markers to discuss and three questions for each.";
+    return "Open the Brief tab. It lists the markers to discuss and three questions for each.";
   }
 
   // Help
