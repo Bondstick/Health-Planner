@@ -359,7 +359,7 @@ export default function App({
       <nav className="bottom-nav" aria-label="Main">
         <NavButton label="Home" icon="home" active={tab === "home"} onClick={() => { go("home"); setOpenMarker(null); }} />
         <NavButton label={ADD_PAGE} icon="data" active={tab === "add"} onClick={() => go("add")} />
-        <NavButton label="Visit prep" short="Visit" icon="visit" active={tab === "visit"} onClick={() => go("visit")} />
+        <NavButton label="Brief" icon="visit" active={tab === "visit"} onClick={() => go("visit")} />
         <NavButton label="Ask" icon="ask" active={tab === "ask"} onClick={() => go("ask")} />
         <NavButton label="Settings" icon="settings" active={tab === "settings"} onClick={() => go("settings")} />
       </nav>
@@ -394,18 +394,11 @@ function WatchStrip({ flags, onOpen }: { flags: { markerName: string; reason: st
   );
 }
 
-function NavButton({ label, short, icon, active, onClick }: { label: string; short?: string; icon: NavIconName; active: boolean; onClick: () => void }) {
+function NavButton({ label, icon, active, onClick }: { label: string; icon: NavIconName; active: boolean; onClick: () => void }) {
   return (
     <button className={active ? "nav-btn active" : "nav-btn"} onClick={onClick} aria-current={active ? "page" : undefined}>
       <span className="nav-pill"><NavIcon name={icon} /></span>
-      {short ? (
-        <span className="nav-label">
-          <span className="nav-short">{short}</span>
-          <span className="nav-long">{label}</span>
-        </span>
-      ) : (
-        <span className="nav-label">{label}</span>
-      )}
+      <span className="nav-label">{label}</span>
     </button>
   );
 }
@@ -1309,7 +1302,7 @@ function VisitSummary({
   );
 }
 
-const VISIT_SUB = "What changed, what to ask, and what you're taking, all on one page.";
+const VISIT_SUB = "Walk in ready. Walk out with answers.";
 
 function VisitPrep({
   results,
@@ -1353,7 +1346,7 @@ function VisitPrep({
   if (results.length === 0) {
     return (
       <section>
-        <PageHero title="Doctor visit prep" sub={VISIT_SUB} />
+        <PageHero title="Doctor visit preparation" sub={VISIT_SUB} />
         {hasVitals(vitals) && <VisitVitalsCard summary={vitals} heightCm={heightCm} />}
         <div className="card"><p className="muted">No lab results yet. Import a lab report in {ADD_PAGE} to get questions for your doctor.</p></div>
       </section>
@@ -1362,7 +1355,7 @@ function VisitPrep({
 
   return (
     <section>
-      <PageHero title="Doctor visit prep" sub={VISIT_SUB}>
+      <PageHero title="Doctor visit preparation" sub={VISIT_SUB}>
         <div className="hero-pills">
           <span className="hero-pill glass">{questionCount} {questionCount === 1 ? "question" : "questions"}</span>
           <span className="hero-pill glass">{medications.meds.length} {medications.meds.length === 1 ? "medication" : "medications"}</span>

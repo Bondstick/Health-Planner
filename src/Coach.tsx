@@ -296,7 +296,7 @@ function CoachSheet({
                 <i aria-hidden="true">!</i>
                 <div>
                   <span className={cls(lineNo())}>{doctor}</span>
-                  <button className="link" onClick={onVisitPrep}>Open Visit prep →</button>
+                  <button className="link" onClick={onVisitPrep}>Open your Brief →</button>
                 </div>
               </div>
             )}
