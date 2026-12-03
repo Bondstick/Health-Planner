@@ -308,7 +308,13 @@ export default function App({
               const keep = results.filter((r) => !names.includes(r.clinicName.trim().toLowerCase()));
               setResults(keep);
             }}
-            onSave={(rows) => {
+            onShowResults={() => {
+              setPickPdf(false);
+              setOpenMarker(null);
+              setTab("home");
+              window.scrollTo(0, 0);
+            }}
+            onSave={(rows, stay) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
               // Merge by marker and date; results already saved are skipped.
@@ -319,6 +325,8 @@ export default function App({
                   (merged.skipped ? `, skipped ${merged.skipped} already saved.` : ".") +
                   (replaceSample ? " The sample data was removed." : ""),
               );
+              // Imports with a review stay on My Data and show their own summary.
+              if (stay) return;
               setPickPdf(false);
               setOpenMarker(null);
               setTab("home");
@@ -831,7 +839,7 @@ function MarkerDetail({
   );
 }
 
-function ReportImport({ existing, onSave, personName }: { existing: Result[]; onSave: (rows: Result[]) => void; personName: string }) {
+function ReportImport({ existing, onSave, onShowResults, personName }: { existing: Result[]; onSave: (rows: Result[]) => void; onShowResults: () => void; personName: string }) {
   const [text, setText] = useState("");
   const [answers, setAnswers] = useState<{ question: string; answer: string }[]>([]);
   const [questions, setQuestions] = useState<string[]>([]);
@@ -923,8 +931,10 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
             setRows={(rows) => setReady({ ...ready, rows })}
             initialClinic={ready.clinicName}
             note={ready.skipped.length > 0 ? `Not added (no number): ${ready.skipped.join(", ")}` : undefined}
-            onSave={(rows) => { onSave(rows); reset(); setText(""); }}
-            onCancel={reset}
+            onSave={onSave}
+            onCancel={() => { reset(); setText(""); }}
+            onShowResults={onShowResults}
+            againLabel="Paste another report"
           />
         )
       )}
@@ -959,6 +969,7 @@ function AddResults({
   vitalSummary,
   weightChangeKg,
   onSave,
+  onShowResults,
   onDeleteClinic,
   pickPdf = false,
 }: {
@@ -972,7 +983,8 @@ function AddResults({
   vitals: VitalsState;
   vitalSummary: VitalsSummary;
   weightChangeKg: number | null;
-  onSave: (rows: Result[]) => void;
+  onSave: (rows: Result[], stay?: boolean) => void;
+  onShowResults: () => void;
   onDeleteClinic: (clinicNames: string[]) => void;
 }) {
   // Coming back from MyChart, or Home's "Import a PDF", opens that sheet straight away.
@@ -980,6 +992,12 @@ function AddResults({
   const save = (rows: Result[]) => {
     setOpen(null);
     onSave(rows);
+  };
+  // Imports with a review stay open after saving and show what was saved.
+  const saveAndStay = (rows: Result[]) => onSave(rows, true);
+  const showResults = () => {
+    setOpen(null);
+    onShowResults();
   };
 
   const connectedAt = readConnectedAt(uid);
@@ -1022,10 +1040,10 @@ function AddResults({
       {open && (
         <DataSheetView title={SHEET_TITLES[open]} onClose={() => setOpen(null)}>
           {open === "mychart" && (
-            <EpicImport uid={uid} existing={existing} medications={medications} onSave={save} onDeleteResults={onDeleteClinic} />
+            <EpicImport uid={uid} existing={existing} medications={medications} onSave={saveAndStay} onShowResults={showResults} onDeleteResults={onDeleteClinic} />
           )}
-          {open === "pdf" && <PdfImport existing={existing} onSave={save} personName={personName} autoPick={pickPdf} />}
-          {open === "text" && <ReportImport existing={existing} onSave={save} personName={personName} />}
+          {open === "pdf" && <PdfImport existing={existing} onSave={saveAndStay} onShowResults={showResults} personName={personName} autoPick={pickPdf} />}
+          {open === "text" && <ReportImport existing={existing} onSave={saveAndStay} onShowResults={showResults} personName={personName} />}
           {open === "hand" && <HandEntry onSave={save} />}
           {open === "vitals" && <VitalsCard state={vitals} days={wearables.days} weightChangeKg={weightChangeKg} />}
           {open === "meds" && <MedicationsCard state={medications} />}

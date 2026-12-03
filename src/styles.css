@@ -803,3 +803,68 @@ body.sheet-open { overflow: hidden; }
 .hospital-delete-confirm { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #fdecea; color: #5c1a14; font-size: 14px; }
 .hospital-delete-confirm p { margin: 0 0 4px; }
 .btn.danger { background: #b3261e; color: #fff; }
+
+/* Connect hospital: a moving bar while results come in */
+.import-progress { position: relative; height: 6px; margin: 10px 0 6px; overflow: hidden; border-radius: 999px; background: #e6edf6; }
+.import-progress span { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: 999px; background: #1d5fb8; animation: import-slide 1.2s ease-in-out infinite; }
+@keyframes import-slide { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .import-progress span { animation: none; left: 0; width: 100%; opacity: .5; } }
+
+/* Import review (hospitals, PDFs, pasted text): summary first, one Save. */
+.hr { display: flex; flex-direction: column; gap: 6px; }
+.hr-title { margin: 2px 0 0; font-size: 20px; font-weight: 800; color: #16324f; letter-spacing: -.2px; }
+.hr-hero { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; padding: 16px 16px 15px; border-radius: 18px; color: #fff;
+  background: linear-gradient(135deg, #1d5fb8, #3a7be0); box-shadow: 0 14px 28px -18px rgba(29,95,184,.8); }
+.hr-hero strong { font-size: 28px; line-height: 1.05; font-weight: 800; letter-spacing: -.4px; }
+.hr-hero span { font-size: 13px; opacity: .92; line-height: 1.4; }
+.hr-k { margin: 12px 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #7b8a9a; }
+.hr-seg { display: flex; background: #f1f4f8; border-radius: 12px; padding: 3px; }
+.hr-seg button { flex: 1; min-height: 36px; border: 0; background: none; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600; color: #5b6b7c; cursor: pointer; padding: 0 2px; }
+.hr-seg button.on { background: #fff; color: #16324f; box-shadow: 0 1px 3px rgba(15,37,64,.15); }
+.hr-clinic { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; font-weight: 600; color: #5b6b7c; }
+.hr-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid #e6ebf1; border-radius: 16px;
+  background: #fff; font: inherit; text-align: left; color: #16324f; cursor: pointer; }
+button.hr-card:hover { border-color: #c9d8ec; background: #fbfcfe; }
+.hr-card-flat { cursor: default; }
+.hr-card-dashed { border-style: dashed; }
+.hr-card-dashed strong { color: #7b8a9a; }
+.hr-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; background: #eef4fc; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.hr-ic-gray { background: #f1f4f8; color: #7b8a9a; font-weight: 800; font-size: 15px; }
+.hr-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hr-card-text strong { font-size: 15px; }
+.hr-card-text > span { font-size: 12.5px; color: #5b6b7c; }
+.hr-chev { flex: none; color: #9aa7b4; font-size: 22px; line-height: 1; }
+.hr-pill { flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: #eef4fc; color: #1d5fb8; white-space: nowrap; }
+.hr-pill.gray { background: #f1f4f8; color: #7b8a9a; }
+.hr-error { margin: 6px 0 0; padding: 9px 12px; border-radius: 12px; background: #fdecea; color: #8c1d18; font-size: 13.5px; }
+.hr-foot { position: sticky; bottom: 0; z-index: 2; margin: 12px -18px 0; padding: 12px 18px max(16px, env(safe-area-inset-bottom));
+  background: rgba(255,255,255,.97); border-top: 1px solid #edf0f4; display: flex; }
+.hr-foot .btn { flex: 1; min-height: 50px; border-radius: 14px; font-weight: 700; font-size: 15px; }
+.hr-foot .btn:disabled { opacity: .5; cursor: default; }
+.hr-foot-stack { flex-direction: column; align-items: stretch; }
+.hr-foot-stack .link { text-align: center; font-weight: 700; }
+.hr-list { display: flex; flex-direction: column; margin-top: 6px; border: 1px solid #e6ebf1; border-radius: 16px; overflow: hidden; }
+.hr-list > * + * { border-top: 1px solid #f0f2f5; }
+.hr-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 48px; font-size: 14px; }
+.hr-item input[type="checkbox"], .hr-row input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: #1d5fb8; }
+.hr-item-text { flex: 1; min-width: 0; }
+.hr-item-sub { display: block; margin-top: 1px; }
+.hr-marker-name { flex: 1; min-width: 0; min-height: 40px; border: 0; background: none; padding: 0; font: inherit; text-align: left; color: #16324f; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hr-spark { flex: none; width: 54px; height: 18px; }
+.hr-rows { background: #fafbfd; border-top: 1px solid #f0f2f5; padding: 2px 0; }
+.hr-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 42px; font-size: 13.5px; }
+.hr-row.dim { opacity: .55; }
+.hr-row-date { flex: 1; min-width: 0; color: #24384f; }
+.hr-row-date input[type="date"] { padding: 4px 6px; min-height: 34px; margin: 0; }
+.hr-row-val { flex: none; font-weight: 600; white-space: nowrap; }
+.hr-value { width: 70px; min-height: 34px; padding: 4px 8px; margin: 0; font-weight: 600; border-radius: 9px; }
+.hr-flag { margin-left: 6px; font-size: 11px; font-weight: 800; color: #b3261e; background: #fdecea; border-radius: 6px; padding: 1px 5px; }
+.hr-done { text-align: center; align-items: stretch; }
+.hr-ok { width: 64px; height: 64px; margin: 18px auto 8px; border-radius: 50%; background: #e3f3ea; color: #1f8a52; font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.hr-sum { margin: 12px 0 6px; padding: 4px 14px; border-radius: 14px; background: #f6f8fb; text-align: left; }
+.hr-sum div { display: flex; justify-content: space-between; padding: 9px 0; font-size: 14px; border-bottom: 1px solid #e9edf2; }
+.hr-sum div:last-child { border-bottom: 0; }
+.data-sheet:has(.hr-foot)::after { display: none; }
+.report-card .hr label.hr-item, .report-card .hr label.meds-latest { flex-direction: row; margin: 0; text-align: left; }
+.report-card .hr label.meds-latest { margin: 6px 0 4px; }
+.report-card .hr label.hr-clinic { margin-bottom: 0; }

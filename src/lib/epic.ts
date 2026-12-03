@@ -370,29 +370,36 @@ type Bundle = {
 const MAX_PAGES = 50;
 
 // Every page of a FHIR search, keeping only resources of the given type.
-async function searchAll<T>(s: EpicSession, type: string, params: Record<string, string>, what: string): Promise<T[]> {
+// signal stops it (Cancel); onPage hears how many have come in so far.
+export type FetchOpts = { signal?: AbortSignal; onPage?: (soFar: number) => void };
+
+async function searchAll<T>(s: EpicSession, type: string, params: Record<string, string>, what: string, opts: FetchOpts = {}): Promise<T[]> {
   const out: T[] = [];
   let url: string | undefined = `${s.server.fhirBase}/${type}?` + new URLSearchParams({ patient: s.patient, ...params }).toString();
   for (let page = 0; url && page < MAX_PAGES; page++) {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${s.accessToken}`, Accept: "application/fhir+json" } });
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${s.accessToken}`, Accept: "application/fhir+json" },
+      signal: opts.signal,
+    });
     if (!res.ok) throw new Error(`${s.server.name} didn't return ${what} (${res.status}).`);
     const b = (await res.json()) as Bundle;
     for (const e of b.entry ?? []) if (e.resource?.resourceType === type) out.push(e.resource as T);
+    opts.onPage?.(out.length);
     url = b.link?.find((l) => l.relation === "next")?.url;
   }
   return out;
 }
 
-export function fetchLabObservations(s: EpicSession): Promise<FhirObservation[]> {
+export function fetchLabObservations(s: EpicSession, opts: FetchOpts = {}): Promise<FhirObservation[]> {
   // Oracle Health sends 10 a page unless asked, which makes a long history slow: ask for 100.
   const params: Record<string, string> = s.server.vendor === "oracle" ? { category: "laboratory", _count: "100" } : { category: "laboratory" };
-  return searchAll<FhirObservation>(s, "Observation", params, "lab results");
+  return searchAll<FhirObservation>(s, "Observation", params, "lab results", opts);
 }
 
-export function fetchActiveMedicationRequests(s: EpicSession): Promise<FhirMedicationRequest[]> {
+export function fetchActiveMedicationRequests(s: EpicSession, opts: FetchOpts = {}): Promise<FhirMedicationRequest[]> {
   // Oracle Health is asked for all of them; only active ones are kept further on.
   const params: Record<string, string> = s.server.vendor === "oracle" ? { _count: "100" } : { status: "active" };
-  return searchAll<FhirMedicationRequest>(s, "MedicationRequest", params, "medications");
+  return searchAll<FhirMedicationRequest>(s, "MedicationRequest", params, "medications", opts);
 }
 
 const FLAGS: Record<string, string> = {
