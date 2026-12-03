@@ -153,3 +153,19 @@ describe("Tick the latest N medications", () => {
     expect(m.prescribed).toBe("2026-02-02");
   });
 });
+
+import { clinicNamesFor } from "../src/EpicImport";
+import { cleanMedication } from "../src/lib/medications";
+
+describe("Delete results from this hospital", () => {
+  it("matches the clinic names a hospital's results were saved under", () => {
+    expect(clinicNamesFor(ORACLE_SANDBOX)).toEqual(["oracle health test hospital", "the oracle health test portal"]);
+    expect(clinicNamesFor(EPIC_SANDBOX)).toEqual(["mychart"]);
+    expect(clinicNamesFor(MU_HEALTH_CARE)).toEqual(["mu health care"]);
+  });
+
+  it("keeps the hospital a medication came from", () => {
+    const c = cleanMedication({ id: "1", name: "Lisinopril", dose: "", frequency: "", notes: "", source: "oracle-sandbox" });
+    expect("med" in c && c.med.source).toBe("oracle-sandbox");
+  });
+});

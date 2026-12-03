@@ -303,6 +303,11 @@ export default function App({
             weightChangeKg={vitalSummary.weight?.changeKg ?? null}
             vitalSummary={vitalSummary}
             pickPdf={pickPdf}
+            onDeleteClinic={(names) => {
+              // "Delete results from this hospital": only results saved under these clinic names.
+              const keep = results.filter((r) => !names.includes(r.clinicName.trim().toLowerCase()));
+              setResults(keep);
+            }}
             onSave={(rows) => {
               // Accounts that only hold the old demo sample get it replaced by the first real import.
               const replaceSample = isOnlySample(results);
@@ -954,6 +959,7 @@ function AddResults({
   vitalSummary,
   weightChangeKg,
   onSave,
+  onDeleteClinic,
   pickPdf = false,
 }: {
   pickPdf?: boolean;
@@ -967,6 +973,7 @@ function AddResults({
   vitalSummary: VitalsSummary;
   weightChangeKg: number | null;
   onSave: (rows: Result[]) => void;
+  onDeleteClinic: (clinicNames: string[]) => void;
 }) {
   // Coming back from MyChart, or Home's "Import a PDF", opens that sheet straight away.
   const [open, setOpen] = useState<DataSheet | null>(() => (hasEpicReturn() ? "mychart" : pickPdf ? "pdf" : null));
@@ -1014,7 +1021,9 @@ function AddResults({
 
       {open && (
         <DataSheetView title={SHEET_TITLES[open]} onClose={() => setOpen(null)}>
-          {open === "mychart" && <EpicImport uid={uid} existing={existing} medications={medications} onSave={save} />}
+          {open === "mychart" && (
+            <EpicImport uid={uid} existing={existing} medications={medications} onSave={save} onDeleteResults={onDeleteClinic} />
+          )}
           {open === "pdf" && <PdfImport existing={existing} onSave={save} personName={personName} autoPick={pickPdf} />}
           {open === "text" && <ReportImport existing={existing} onSave={save} personName={personName} />}
           {open === "hand" && <HandEntry onSave={save} />}

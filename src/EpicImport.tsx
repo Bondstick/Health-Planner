@@ -56,11 +56,13 @@ export function EpicImport({
   existing,
   medications,
   onSave,
+  onDeleteResults,
 }: {
   uid: string;
   existing: Result[];
   medications: MedicationsState;
   onSave: (rows: Result[]) => void;
+  onDeleteResults: (clinicNames: string[]) => void;
 }) {
   const [state, setStateRaw] = useState<State>(() =>
     hasEpicReturn()
@@ -91,6 +93,32 @@ export function EpicImport({
     setBrowsing(b);
   };
   const [, bump] = useState(0);
+  // "Delete results from this hospital": asks first, then removes its lab results
+  // (by the clinic name they were saved under) and the medications tagged with it.
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteNote, setDeleteNote] = useState<string | null>(null);
+  function fromHospital(h: HospitalServer) {
+    const names = clinicNamesFor(h);
+    return {
+      names,
+      results: existing.filter((r) => names.includes(r.clinicName.trim().toLowerCase())),
+      meds: medications.meds.filter((m) => m.source === h.id),
+    };
+  }
+  async function deleteFrom(h: HospitalServer) {
+    const { names, results, meds } = fromHospital(h);
+    setDeleting(true);
+    if (results.length) onDeleteResults(names);
+    let failed = 0;
+    for (const m of meds) if (!(await medications.onRemove(m.id))) failed++;
+    setDeleting(false);
+    setConfirmDelete(null);
+    setDeleteNote(
+      `Deleted ${results.length} ${results.length === 1 ? "result" : "results"} and ${meds.length - failed} ${meds.length - failed === 1 ? "medication" : "medications"} from ${h.name}.` +
+        (failed ? ` ${failed} couldn't be removed; please try again.` : ""),
+    );
+  }
   function disconnect(h: HospitalServer) {
     forgetConnected(uid, h.id);
     bump((n) => n + 1);
@@ -208,7 +236,7 @@ export function EpicImport({
     setMedErr(null);
     const failed: MedPick[] = [];
     for (const m of picked) {
-      const c = cleanMedication(m.med);
+      const c = cleanMedication({ ...m.med, source: review.server?.id });
       if (!("med" in c) || !(await medications.onSave(c.med))) failed.push(m);
     }
     setAddingMeds(false);
@@ -269,12 +297,36 @@ export function EpicImport({
                           Not set up for this site yet ({h.vendor === "oracle" ? "VITE_CERNER_CLIENT_ID" : "VITE_EPIC_CLIENT_ID"} is missing).
                         </span>
                       )}
+                      {(() => {
+                        const f = fromHospital(h);
+                        if (!f.results.length && !f.meds.length) return null;
+                        const what = [
+                          f.results.length && `${f.results.length} ${f.results.length === 1 ? "result" : "results"}`,
+                          f.meds.length && `${f.meds.length} ${f.meds.length === 1 ? "medication" : "medications"}`,
+                        ].filter(Boolean).join(" and ");
+                        return confirmDelete === h.id ? (
+                          <div className="hospital-delete-confirm" role="alertdialog" aria-label={`Delete data from ${h.name}`}>
+                            <p>Delete {what} from {h.name}? This can't be undone. Results from other hospitals, PDFs and hand entry stay.</p>
+                            <div className="hospital-actions">
+                              <button className="btn danger" disabled={deleting} onClick={() => deleteFrom(h)}>
+                                {deleting ? "Deleting…" : "Delete"}
+                              </button>
+                              <button className="btn secondary" disabled={deleting} onClick={() => setConfirmDelete(null)}>Cancel</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button className="link danger hospital-delete" onClick={() => { setDeleteNote(null); setConfirmDelete(h.id); }}>
+                            Delete results from this hospital ({what})
+                          </button>
+                        );
+                      })()}
                     </div>
                   );
                 })}
               </div>
             ))}
           </div>
+          {deleteNote && <p className="hospital-waiting" role="status">{deleteNote}</p>}
           <p className="muted small">
             nofr reads lab results, medications and your name only. It never sees your portal password. Disconnect only
             clears the status here: nofr never keeps the hospital sign-in, and results you saved stay saved.
@@ -444,4 +496,11 @@ export function forgetConnected(uid: string, hospitalId: string): void {
   } catch {
     // Storage blocked: nothing kept to forget.
   }
+}
+
+// The clinic names a hospital's results may have been saved under (lower case):
+// its name, its portal name (used before Dec 3, 2026), and "mychart" for Epic.
+export function clinicNamesFor(h: HospitalServer): string[] {
+  const names = [h.name, h.portal, ...(h.vendor === "epic" ? ["MyChart"] : [])];
+  return [...new Set(names.map((n) => n.trim().toLowerCase()))];
 }

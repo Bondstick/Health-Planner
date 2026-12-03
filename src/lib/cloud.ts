@@ -100,19 +100,22 @@ export async function loadCloudMedications(uid: string): Promise<Medication[]> {
       dose: str(m.dose),
       frequency: str(m.frequency),
       notes: str(m.notes),
+      ...(str(m.reason).startsWith("source:") ? { source: str(m.reason).slice(7) } : {}),
     };
   });
 }
 
 export async function saveCloudMedication(uid: string, m: Medication): Promise<void> {
-  const { id, ...fields } = m;
+  const { id, source, ...fields } = m;
   // startDate, stopDate and reason are no longer asked for. They're saved empty so the
   // published Firestore rules, which still expect them, keep accepting the write.
+  // reason now carries the hospital a medication was imported from ("source:<id>"),
+  // so "Delete results from this hospital" can find it without a rules change.
   await setDoc(doc(fbDb(), "users", uid, "medications", id), {
     ...fields,
     startDate: "",
     stopDate: "",
-    reason: "",
+    reason: source ? `source:${source}`.slice(0, 100) : "",
     savedAt: serverTimestamp(),
   });
 }
