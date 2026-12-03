@@ -139,17 +139,18 @@ export function EpicImport({
       const ctl = new AbortController();
       abortRef.current = ctl;
       let labs = 0;
-      let medsSoFar = 0;
       const show = () =>
         setState({
           step: "working",
           what,
-          progress: `${labs} lab ${labs === 1 ? "result" : "results"} and ${medsSoFar} ${medsSoFar === 1 ? "medication" : "medications"} so far. Big histories can take a minute or two.`,
+          // Medication orders aren't counted here: one medicine can have hundreds of
+          // orders and refills, and the review lists each medicine once.
+          progress: `${labs} lab ${labs === 1 ? "result" : "results"} so far. Also reading your medications. Big histories can take a minute or two.`,
         });
       const [obs, medReqs] = await Promise.all([
         fetchLabObservations(session, { signal: ctl.signal, onPage: (n) => { labs = n; show(); } }),
         // Medications are a bonus: if they fail, the lab results still come through.
-        fetchActiveMedicationRequests(session, { signal: ctl.signal, onPage: (n) => { medsSoFar = n; show(); } }).catch((e: Error) => e),
+        fetchActiveMedicationRequests(session, { signal: ctl.signal }).catch((e: Error) => e),
       ]);
       abortRef.current = null;
       const { rows, unreadable } = observationsToRows(obs);
