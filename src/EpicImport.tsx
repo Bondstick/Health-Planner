@@ -23,6 +23,7 @@ import {
 import { cleanMedication, medicationSummary } from "./lib/medications";
 import { toImportRows, type ImportRow } from "./lib/importRows";
 import type { Result } from "./lib/types";
+import { resultKey } from "./lib/storage";
 
 // The last review or error, kept while you visit other pages.
 let kept: State | null = null;
@@ -61,7 +62,11 @@ export function EpicImport({
   onSave: (rows: Result[]) => void;
 }) {
   const [state, setStateRaw] = useState<State>(() =>
-    hasEpicReturn() ? { step: "working", what: `Finishing ${(pendingServer() ?? HOSPITALS[0]).portal} sign-in…` } : kept ?? { step: "idle" },
+    hasEpicReturn()
+      ? { step: "working", what: `Finishing ${(pendingServer() ?? HOSPITALS[0]).portal} sign-in…` }
+      : kept
+        ? refreshKept(kept, existing)
+        : { step: "idle" },
   );
   const [picked, setPicked] = useState<HospitalServer>(() => pendingServer() ?? keptPick ?? HOSPITALS[0]);
   const pick = (h: HospitalServer) => {
@@ -69,13 +74,12 @@ export function EpicImport({
     setPicked(h);
   };
   // Results and errors outlive a trip to another page (this card is rebuilt when
-  // you come back to My Data), so nothing from MyChart is lost by switching pages.
-  const setState = (next: State | ((s: State) => State)) => {
-    setStateRaw((prev) => {
-      const s = typeof next === "function" ? next(prev) : next;
-      kept = s.step === "review" || s.step === "error" ? s : null;
-      return s;
-    });
+  // you come back to My Data), so nothing from the hospital is lost by switching
+  // pages. The copy is updated straight away, not inside React's update, because
+  // saving results closes this sheet before React would get to it.
+  const setState = (next: State) => {
+    kept = next.step === "review" || next.step === "error" ? next : null;
+    setStateRaw(next);
   };
   const [medErr, setMedErr] = useState<string | null>(null);
   const [latestN, setLatestN] = useState("");
@@ -196,7 +200,7 @@ export function EpicImport({
       setMedErr(`Couldn't add ${failed.map((m) => m.med.name).join(", ")}. Please try again.`);
       update({ ...review, meds: failed });
     } else {
-      update({ ...review, meds: null });
+      update({ ...review, meds: null, medNote: `Added ${picked.length} ${picked.length === 1 ? "medication" : "medications"} to your list.` });
     }
   }
 
@@ -279,7 +283,11 @@ export function EpicImport({
               setRows={(rows) => update({ ...review, rows })}
               initialClinic={review.server?.name ?? "MyChart"}
               note={review.labNote}
-              onSave={(rows) => { onSave(rows); update({ ...review, rows: null, labNote: undefined }); }}
+              onSave={(rows) => {
+                const n = Array.isArray(rows) ? rows.length : 0;
+                update({ ...review, rows: null, labNote: `Saved ${n} ${n === 1 ? "result" : "results"}.` });
+                onSave(rows);
+              }}
               onCancel={() => update({ ...review, rows: null, labNote: undefined })}
             />
           ) : (
@@ -338,7 +346,7 @@ export function EpicImport({
                 >
                   {addingMeds ? "Adding…" : `Add ${review.meds.filter((m) => m.include).length} ${review.meds.filter((m) => m.include).length === 1 ? "medication" : "medications"}`}
                 </button>
-                <button className="btn secondary" disabled={addingMeds} onClick={() => update({ ...review, meds: null, medNote: undefined })}>
+                <button className="btn secondary" disabled={addingMeds} onClick={() => update({ ...review, meds: null, medNote: "Skipped." })}>
                   Skip
                 </button>
               </div>
@@ -374,4 +382,20 @@ export function whenText(iso: string): string {
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins} min ago`;
   return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+// A review kept from before may be out of date: results saved since then show
+// as already saved and unticked, and a list that's all saved is closed.
+function refreshKept(s: State, existing: Result[]): State {
+  if (s.step !== "review" || !s.review.rows) return s;
+  const saved = new Set(existing.map(resultKey));
+  const rows = s.review.rows.map((r) => {
+    const v = Number(r.value);
+    const dup = Number.isFinite(v) && saved.has(resultKey({ markerName: r.markerName, reportDate: r.reportDate, value: v }));
+    return dup ? { ...r, duplicate: true, include: false } : r;
+  });
+  const review = rows.every((r) => r.duplicate)
+    ? { ...s.review, rows: null, labNote: "These results are saved." }
+    : { ...s.review, rows };
+  return { step: "review", review };
 }
