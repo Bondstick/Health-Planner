@@ -773,7 +773,9 @@ body.sheet-open { overflow: hidden; }
 .note.error { color: #b3400e; font-weight: 600; margin: -4px 0 8px; }
 
 /* Connect hospital: pick MyChart or MU Health Care */
-.hospital-picks { display: grid; gap: 10px; margin: 14px 0; }
+.hospital-picks { display: grid; gap: 14px; margin: 14px 0; }
+.hospital-group { display: grid; gap: 8px; }
+.hospital-system { margin: 0 4px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #6b7785; }
 .hospital-pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; border: 1px solid #e2e8ef; border-radius: 16px; background: #fff; font: inherit; color: #16324f; text-align: left; cursor: pointer; }
 .hospital-pick.on { border: 2px solid #1d5fb8; padding: 12px 13px; background: #f4f8fe; }
 .hospital-pick:focus-visible { outline: 3px solid #1d5fb8; outline-offset: 2px; }

@@ -3,6 +3,7 @@ import { ImportReview } from "./ImportReview";
 import type { MedicationsState } from "./Medications";
 import {
   HOSPITALS,
+  SYSTEM_NAMES,
   clientIdFor,
   pendingServer,
   type HospitalServer,
@@ -208,28 +209,33 @@ export function EpicImport({
             before anything is saved. nofr only reads. It never changes anything at your hospital.
           </p>
           <div className="hospital-picks" role="radiogroup" aria-label="Hospital">
-            {HOSPITALS.map((h) => {
-              const last = readConnectedAt(uid, h.id);
-              return (
-                <button
-                  key={h.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={picked.id === h.id}
-                  className={`hospital-pick${picked.id === h.id ? " on" : ""}`}
-                  onClick={() => pick(h)}
-                >
-                  <span className="hospital-radio" aria-hidden="true" />
-                  <span className="hospital-text">
-                    <strong>
-                      {h.name}
-                      {last && <span className="hospital-tag">Connected</span>}
-                    </strong>
-                    <span className="muted small">{last ? `${h.sub} · last import ${whenText(last)}` : h.sub}</span>
-                  </span>
-                </button>
-              );
-            })}
+            {(Object.keys(SYSTEM_NAMES) as HospitalServer["vendor"][]).map((vendor) => (
+              <div className="hospital-group" key={vendor}>
+                <p className="hospital-system">{SYSTEM_NAMES[vendor]}</p>
+                {HOSPITALS.filter((h) => h.vendor === vendor).map((h) => {
+                  const last = readConnectedAt(uid, h.id);
+                  return (
+                    <button
+                      key={h.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={picked.id === h.id}
+                      className={`hospital-pick${picked.id === h.id ? " on" : ""}`}
+                      onClick={() => pick(h)}
+                    >
+                      <span className="hospital-radio" aria-hidden="true" />
+                      <span className="hospital-text">
+                        <strong>
+                          {h.name}
+                          {last && <span className="hospital-tag">Connected</span>}
+                        </strong>
+                        <span className="muted small">{last ? `${h.sub} · last import ${whenText(last)}` : h.sub}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
           {clientIdFor(picked) ? (
             <button className="btn hospital-go" onClick={connect}>

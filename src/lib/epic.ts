@@ -26,7 +26,7 @@ export type EpicServer = HospitalServer;
 
 export const EPIC_SANDBOX: HospitalServer = {
   id: "epic-sandbox",
-  name: "Epic MyChart",
+  name: "MyChart",
   sub: "Test patients (Epic sandbox)",
   portal: "MyChart",
   vendor: "epic",
@@ -41,7 +41,7 @@ export const EPIC_SANDBOX: HospitalServer = {
 export const MU_HEALTH_CARE: HospitalServer = {
   id: "mu-health-care",
   name: "MU Health Care",
-  sub: "University of Missouri, via Oracle Health",
+  sub: "University of Missouri Health Care, Columbia",
   portal: "MU Health Care",
   vendor: "oracle",
   fhirBase: "https://fhir-myrecord.cerner.com/r4/Vo3nb7XNL_9G2kQXBPPW3-r0QcpkrCy7",
@@ -58,6 +58,10 @@ export const ORACLE_SANDBOX: HospitalServer = {
 };
 
 export const HOSPITALS: HospitalServer[] = [EPIC_SANDBOX, MU_HEALTH_CARE, ORACLE_SANDBOX];
+
+// The picker groups hospitals by the system behind them. More Oracle Health
+// hospitals only need adding to HOSPITALS.
+export const SYSTEM_NAMES: Record<HospitalServer["vendor"], string> = { epic: "Epic", oracle: "Oracle Health (Cerner)" };
 
 // Epic is registered with SMART v1 scopes; Oracle Health with SMART v2 (read + search).
 export const EPIC_SCOPES = "openid fhirUser launch/patient patient/Patient.read patient/Observation.read patient/MedicationRequest.read";
