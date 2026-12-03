@@ -931,7 +931,7 @@ function ReportImport({ existing, onSave, personName }: { existing: Result[]; on
 type DataSheet = "mychart" | "pdf" | "text" | "hand" | "vitals" | "meds" | "habits" | "phone";
 
 const SHEET_TITLES: Record<DataSheet, string> = {
-  mychart: "Connect MyChart",
+  mychart: "Connect hospital",
   pdf: "Import a lab report PDF",
   text: "Paste report text",
   hand: "Enter results by hand",
@@ -986,7 +986,7 @@ function AddResults({
   ].filter(Boolean) as string[];
 
   const addRows: DataRowProps[] = [
-    { id: "mychart", icon: "link", tone: "g", title: "Connect MyChart", sub: "Labs and meds from your hospital", status: connectedAt ? "Connected" : undefined },
+    { id: "mychart", icon: "link", tone: "g", title: "Connect hospital", sub: "MyChart or MU Health Care", status: connectedAt ? "Connected" : undefined },
     { id: "pdf", icon: "pdf", tone: "", title: "Import a PDF", sub: "Clinic \"Result Trends\" or Labcorp" },
     { id: "text", icon: "text", tone: "p", title: "Paste report text", ai: true, sub: "For any other lab report" },
     { id: "hand", icon: "pen", tone: "", title: "Enter results by hand", sub: "Date, clinic and value" },
