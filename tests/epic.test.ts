@@ -127,3 +127,28 @@ describe("Oracle Health (MU Health Care)", () => {
     }
   });
 });
+
+import { tickLatest } from "../src/lib/epic";
+
+describe("Tick the latest N medications", () => {
+  const pick = (name: string, prescribed?: string, alreadyListed = false) => ({
+    med: { id: "", name, dose: "", frequency: "", notes: "" }, alreadyListed, prescribed, include: !alreadyListed,
+  });
+  const meds = [pick("A", "2024-01-01"), pick("B", "2026-11-01"), pick("C"), pick("D", "2025-05-05", true), pick("E", "2026-01-01")];
+
+  it("ticks only the N newest that aren't already listed, newest first", () => {
+    const out = tickLatest(meds, 2);
+    expect(out.map((m) => m.med.name)).toEqual(["B", "E", "D", "A", "C"]);
+    expect(out.filter((m) => m.include).map((m) => m.med.name)).toEqual(["B", "E"]);
+  });
+
+  it("ticks every new one when no number is given", () => {
+    expect(tickLatest(meds, null).filter((m) => m.include).map((m) => m.med.name)).toEqual(["B", "E", "A", "C"]);
+  });
+
+  it("keeps each medication's newest order date", () => {
+    const r = (authoredOn: string) => ({ resourceType: "MedicationRequest" as const, status: "active", authoredOn, medicationReference: { display: "Lisinopril" } });
+    const [m] = medicationRequestsToMeds([r("2022-03-01T10:00:00Z"), r("2026-02-02T10:00:00Z")], []);
+    expect(m.prescribed).toBe("2026-02-02");
+  });
+});

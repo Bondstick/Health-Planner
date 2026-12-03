@@ -17,6 +17,7 @@ import {
   medicationRequestsToMeds,
   observationsToRows,
   startEpicSignIn,
+  tickLatest,
   type EpicMedication,
 } from "./lib/epic";
 import { cleanMedication, medicationSummary } from "./lib/medications";
@@ -77,6 +78,7 @@ export function EpicImport({
     });
   };
   const [medErr, setMedErr] = useState<string | null>(null);
+  const [latestN, setLatestN] = useState("");
   const [addingMeds, setAddingMeds] = useState(false);
   const started = useRef(false);
   const stopWaiting = useRef<(() => void) | null>(null);
@@ -286,6 +288,29 @@ export function EpicImport({
           <h3>Medications</h3>
           {review.meds ? (
             <div className="epic-meds">
+              {review.meds.length > 5 && (
+                <label className="meds-latest">
+                  Tick the latest
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={review.meds.length}
+                    placeholder="all"
+                    value={latestN}
+                    onChange={(e) => {
+                      setLatestN(e.target.value);
+                      const n = parseInt(e.target.value, 10);
+                      update({ ...review, meds: tickLatest(review.meds!, Number.isFinite(n) && n > 0 ? n : null) });
+                    }}
+                    aria-label="How many of the latest medications to tick"
+                  />
+                  medications
+                  <span className="meds-latest-count">
+                    {review.meds.filter((m) => m.include).length} of {review.meds.length} ticked
+                  </span>
+                </label>
+              )}
               <p className="muted small">Active medications in {review.server?.portal ?? "MyChart"}. Tick the ones to add to your list. You can edit them afterwards.</p>
               {review.meds.map((m, i) => (
                 <label className="row epic-med" key={m.med.name}>
@@ -299,6 +324,7 @@ export function EpicImport({
                   <span>
                     <strong>{m.med.name}</strong>
                     {medicationSummary(m.med) && <span className="muted"> · {medicationSummary(m.med)}</span>}
+                    {m.prescribed && <span className="muted small"> · prescribed {m.prescribed}</span>}
                     {m.alreadyListed && <span className="muted small"> (already in your list)</span>}
                   </span>
                 </label>
