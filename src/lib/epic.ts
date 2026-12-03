@@ -8,24 +8,94 @@
 import type { RawRow } from "./importRows";
 import { MED_LIMITS, type Medication } from "./medications";
 
-export const EPIC_SANDBOX = {
-  name: "Epic sandbox (test patients)",
+// A hospital system nofr can sign in to. Epic (MyChart) servers list their
+// sign-in addresses here. Oracle Health (Cerner) servers find theirs from the
+// server's /.well-known/smart-configuration when you click Connect.
+export type HospitalServer = {
+  id: string;
+  name: string; // what the picker shows
+  sub: string; // the line under the name
+  portal: string; // the patient portal's name, used in messages ("Sign in to MyChart…")
+  vendor: "epic" | "oracle";
+  test?: boolean; // a sandbox with test patients, not a real hospital
+  fhirBase: string;
+  authorize?: string;
+  token?: string;
+};
+export type EpicServer = HospitalServer;
+
+export const EPIC_SANDBOX: HospitalServer = {
+  id: "epic-sandbox",
+  name: "MyChart",
+  sub: "Test patients (Epic sandbox)",
+  portal: "MyChart",
+  vendor: "epic",
+  test: true,
   fhirBase: "https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4",
   authorize: "https://fhir.epic.com/interconnect-fhir-oauth/oauth2/authorize",
   token: "https://fhir.epic.com/interconnect-fhir-oauth/oauth2/token",
 };
-export type EpicServer = typeof EPIC_SANDBOX;
 
+// MU Health Care, from Oracle's list of patient-access servers
+// (oracle-samples/ignite-endpoints, millennium_patient_r4_endpoints.json).
+export const MU_HEALTH_CARE: HospitalServer = {
+  id: "mu-health-care",
+  name: "MU Health Care",
+  sub: "University of Missouri Health Care, Columbia",
+  portal: "MU Health Care",
+  vendor: "oracle",
+  fhirBase: "https://fhir-myrecord.cerner.com/r4/Vo3nb7XNL_9G2kQXBPPW3-r0QcpkrCy7",
+};
+
+export const ORACLE_SANDBOX: HospitalServer = {
+  id: "oracle-sandbox",
+  name: "Oracle Health test hospital",
+  sub: "Test patients (Oracle Health sandbox)",
+  portal: "the Oracle Health test portal",
+  vendor: "oracle",
+  test: true,
+  fhirBase: "https://fhir-myrecord.cerner.com/r4/ec2458f2-1e24-41c8-b71b-0e701af7583d",
+};
+
+export const HOSPITALS: HospitalServer[] = [EPIC_SANDBOX, MU_HEALTH_CARE, ORACLE_SANDBOX];
+
+// The picker groups hospitals by the system behind them. More Oracle Health
+// hospitals only need adding to HOSPITALS.
+export const SYSTEM_NAMES: Record<HospitalServer["vendor"], string> = { epic: "Epic", oracle: "Oracle Health (Cerner)" };
+
+// Epic is registered with SMART v1 scopes; Oracle Health with SMART v2 (read + search).
 export const EPIC_SCOPES = "openid fhirUser launch/patient patient/Patient.read patient/Observation.read patient/MedicationRequest.read";
+export const ORACLE_SCOPES = "openid fhirUser launch/patient patient/Patient.rs patient/Observation.rs patient/MedicationRequest.rs";
 export const CALLBACK_PATH = "/epic/callback";
+export const ORACLE_CALLBACK_PATH = "/cerner/callback";
 
-const PENDING_KEY = "epic-pending"; // set before leaving for MyChart
-const RETURN_KEY = "epic-return"; // what MyChart sent back
+const PENDING_KEY = "epic-pending"; // set before leaving for the portal
+const RETURN_KEY = "epic-return"; // what the portal sent back
 
 export const epicClientId: string = (import.meta.env?.VITE_EPIC_CLIENT_ID as string | undefined)?.trim() ?? "";
+export const oracleClientId: string = (import.meta.env?.VITE_CERNER_CLIENT_ID as string | undefined)?.trim() ?? "";
 
-export function redirectUri(origin: string): string {
-  return origin + CALLBACK_PATH;
+export function clientIdFor(server: HospitalServer): string {
+  return server.vendor === "oracle" ? oracleClientId : epicClientId;
+}
+
+export function scopesFor(server: HospitalServer): string {
+  return server.vendor === "oracle" ? ORACLE_SCOPES : EPIC_SCOPES;
+}
+
+export function redirectUri(origin: string, server: HospitalServer = EPIC_SANDBOX): string {
+  return origin + (server.vendor === "oracle" ? ORACLE_CALLBACK_PATH : CALLBACK_PATH);
+}
+
+// Fill in the sign-in addresses from the server's SMART configuration when they aren't listed.
+export async function withEndpoints(server: HospitalServer): Promise<HospitalServer> {
+  if (server.authorize && server.token) return server;
+  const res = await fetch(`${server.fhirBase}/.well-known/smart-configuration`, { headers: { Accept: "application/json" } });
+  const conf = await res.json().catch(() => ({}));
+  if (!res.ok || !conf.authorization_endpoint || !conf.token_endpoint) {
+    throw new Error(`${server.name} didn't say where to sign in (${res.status})`);
+  }
+  return { ...server, authorize: conf.authorization_endpoint, token: conf.token_endpoint };
 }
 
 // ---------- PKCE ----------
@@ -48,14 +118,14 @@ export async function codeChallenge(verifier: string): Promise<string> {
 }
 
 export function authorizeUrl(
-  server: EpicServer,
+  server: HospitalServer,
   opts: { clientId: string; redirectUri: string; state: string; challenge: string },
 ): string {
   const p = new URLSearchParams({
     response_type: "code",
     client_id: opts.clientId,
     redirect_uri: opts.redirectUri,
-    scope: EPIC_SCOPES,
+    scope: scopesFor(server),
     state: opts.state,
     aud: server.fhirBase,
     code_challenge: opts.challenge,
@@ -72,8 +142,8 @@ const HANDOFF_KEY = "epic-handoff"; // the small window's answer, picked up and 
 // Start the MyChart sign-in. Opens a small window when the browser allows it,
 // otherwise leaves this page for MyChart. The verifier and state wait in this
 // tab's session storage. Call it straight from the click, so the window isn't blocked.
-// Returns the small window, or null when the whole page is going to MyChart.
-export function startEpicSignIn(server: EpicServer = EPIC_SANDBOX): Window | null {
+// Resolves to the small window, or null when the whole page is going to the portal.
+export function startEpicSignIn(server: HospitalServer = EPIC_SANDBOX): Promise<Window | null> {
   const w = 520;
   const h = 720;
   const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
@@ -90,14 +160,25 @@ export function startEpicSignIn(server: EpicServer = EPIC_SANDBOX): Window | nul
   // The state says which way the sign-in went, so the callback page knows
   // whether it is the small window. (A window's name doesn't survive the trip.)
   const state = (popup ? POPUP_PREFIX : "") + randomString(16);
-  const uri = redirectUri(window.location.origin);
-  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, server, redirectUri: uri }));
-  void codeChallenge(verifier).then((challenge) => {
-    const url = authorizeUrl(server, { clientId: epicClientId, redirectUri: uri, state, challenge });
+  const uri = redirectUri(window.location.origin, server);
+  const go = async () => {
+    const full = await withEndpoints(server);
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, server: full, redirectUri: uri }));
+    const challenge = await codeChallenge(verifier);
+    const url = authorizeUrl(full, { clientId: clientIdFor(full), redirectUri: uri, state, challenge });
     if (popup && !popup.closed) popup.location.href = url;
     else window.location.assign(url);
-  });
-  return popup;
+  };
+  // Saved now too, so the card knows a sign-in is under way.
+  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, server, redirectUri: uri }));
+  return go().then(
+    () => popup,
+    (e: Error) => {
+      if (popup && !popup.closed) popup.close();
+      sessionStorage.removeItem(PENDING_KEY);
+      throw e;
+    },
+  );
 }
 
 type EpicReturn = { code: string | null; state: string | null; error: string | null; errorText: string | null };
@@ -106,7 +187,7 @@ type EpicReturn = { code: string | null; state: string | null; error: string | n
 // - in the small window: hand the result to the main page and close ("popup");
 // - otherwise: keep the result, tidy the address bar back to "/" ("page").
 export function captureEpicCallback(): "popup" | "page" | null {
-  if (typeof window === "undefined" || window.location.pathname !== CALLBACK_PATH) return null;
+  if (typeof window === "undefined" || ![CALLBACK_PATH, ORACLE_CALLBACK_PATH].includes(window.location.pathname)) return null;
   const q = new URLSearchParams(window.location.search);
   const ret: EpicReturn = { code: q.get("code"), state: q.get("state"), error: q.get("error"), errorText: q.get("error_description") };
   window.history.replaceState(null, "", "/");
@@ -221,7 +302,16 @@ export function hasEpicReturn(): boolean {
   }
 }
 
-export type EpicSession = { server: EpicServer; accessToken: string; patient: string };
+export type EpicSession = { server: HospitalServer; accessToken: string; patient: string };
+
+// Which hospital the sign-in under way in this tab is for, if any.
+export function pendingServer(): HospitalServer | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null")?.server ?? null;
+  } catch {
+    return null;
+  }
+}
 
 // Turn the code MyChart sent back into a token. Throws a plain-language message.
 export async function finishEpicSignIn(): Promise<EpicSession> {
@@ -229,9 +319,10 @@ export async function finishEpicSignIn(): Promise<EpicSession> {
   const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null");
   sessionStorage.removeItem(RETURN_KEY);
   sessionStorage.removeItem(PENDING_KEY);
-  if (!ret) throw new Error("MyChart didn't send anything back.");
+  const portal: string = pending?.server?.portal ?? "MyChart";
+  if (!ret) throw new Error(`${portal} didn't send anything back.`);
   if (ret.error) {
-    throw new Error(ret.error === "access_denied" ? "Sharing wasn't approved in MyChart." : `MyChart said: ${ret.errorText || ret.error}.`);
+    throw new Error(ret.error === "access_denied" ? `Sharing wasn't approved in ${portal}.` : `${portal} said: ${ret.errorText || ret.error}.`);
   }
   if (!pending || !ret.code || ret.state !== pending.state) {
     throw new Error("This sign-in didn't match the one started here. Please try again.");
@@ -243,13 +334,13 @@ export async function finishEpicSignIn(): Promise<EpicSession> {
       grant_type: "authorization_code",
       code: ret.code,
       redirect_uri: pending.redirectUri,
-      client_id: epicClientId,
+      client_id: clientIdFor(pending.server),
       code_verifier: pending.verifier,
     }).toString(),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token || !data.patient) {
-    throw new Error(`Epic didn't accept the sign-in (${data.error_description || data.error || res.status}).`);
+    throw new Error(`${pending.server.name} didn't accept the sign-in (${data.error_description || data.error || res.status}).`);
   }
   return { server: pending.server, accessToken: data.access_token, patient: data.patient };
 }
@@ -284,7 +375,7 @@ async function searchAll<T>(s: EpicSession, type: string, params: Record<string,
   let url: string | undefined = `${s.server.fhirBase}/${type}?` + new URLSearchParams({ patient: s.patient, ...params }).toString();
   for (let page = 0; url && page < MAX_PAGES; page++) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${s.accessToken}`, Accept: "application/fhir+json" } });
-    if (!res.ok) throw new Error(`Epic didn't return ${what} (${res.status}).`);
+    if (!res.ok) throw new Error(`${s.server.name} didn't return ${what} (${res.status}).`);
     const b = (await res.json()) as Bundle;
     for (const e of b.entry ?? []) if (e.resource?.resourceType === type) out.push(e.resource as T);
     url = b.link?.find((l) => l.relation === "next")?.url;
@@ -297,7 +388,9 @@ export function fetchLabObservations(s: EpicSession): Promise<FhirObservation[]>
 }
 
 export function fetchActiveMedicationRequests(s: EpicSession): Promise<FhirMedicationRequest[]> {
-  return searchAll<FhirMedicationRequest>(s, "MedicationRequest", { status: "active" }, "medications");
+  // Oracle Health is asked for all of them; only active ones are kept further on.
+  const params: Record<string, string> = s.server.vendor === "oracle" ? {} : { status: "active" };
+  return searchAll<FhirMedicationRequest>(s, "MedicationRequest", params, "medications");
 }
 
 const FLAGS: Record<string, string> = {

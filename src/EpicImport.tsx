@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { ImportReview } from "./ImportReview";
 import type { MedicationsState } from "./Medications";
 import {
-  EPIC_SANDBOX,
-  epicClientId,
+  HOSPITALS,
+  SYSTEM_NAMES,
+  clientIdFor,
+  pendingServer,
+  type HospitalServer,
   fetchActiveMedicationRequests,
   fetchLabObservations,
   finishEpicSignIn,
@@ -30,7 +33,11 @@ type Review = {
   labNote?: string;
   meds: MedPick[] | null; // null once added or skipped
   medNote?: string;
+  server?: HospitalServer;
 };
+
+// The hospital last picked, kept while you visit other pages.
+let keptPick: HospitalServer | null = null;
 
 type State =
   | { step: "idle" }
@@ -38,8 +45,9 @@ type State =
   | { step: "review"; review: Review }
   | { step: "error"; message: string };
 
-// Connect MyChart (Epic). Sign in there and approve sharing, then check the lab
-// results and medications here before anything is saved.
+// Connect hospital: MyChart (Epic) or MU Health Care (Oracle Health). Pick one,
+// sign in there and approve sharing, then check the lab results and medications
+// here before anything is saved.
 export function EpicImport({
   uid,
   existing,
@@ -52,8 +60,13 @@ export function EpicImport({
   onSave: (rows: Result[]) => void;
 }) {
   const [state, setStateRaw] = useState<State>(() =>
-    hasEpicReturn() ? { step: "working", what: "Finishing MyChart sign-in…" } : kept ?? { step: "idle" },
+    hasEpicReturn() ? { step: "working", what: `Finishing ${(pendingServer() ?? HOSPITALS[0]).portal} sign-in…` } : kept ?? { step: "idle" },
   );
+  const [picked, setPicked] = useState<HospitalServer>(() => pendingServer() ?? keptPick ?? HOSPITALS[0]);
+  const pick = (h: HospitalServer) => {
+    keptPick = h;
+    setPicked(h);
+  };
   // Results and errors outlive a trip to another page (this card is rebuilt when
   // you come back to My Data), so nothing from MyChart is lost by switching pages.
   const setState = (next: State | ((s: State) => State)) => {
@@ -65,7 +78,6 @@ export function EpicImport({
   };
   const [medErr, setMedErr] = useState<string | null>(null);
   const [addingMeds, setAddingMeds] = useState(false);
-  const [connectedAt, setConnectedAt] = useState<string | null>(() => readConnectedAt(uid));
   const started = useRef(false);
   const stopWaiting = useRef<(() => void) | null>(null);
   // The latest lists, for when the small window reports back later.
@@ -75,10 +87,11 @@ export function EpicImport({
   async function finish() {
     if (started.current) return;
     started.current = true;
-    setState({ step: "working", what: "Finishing MyChart sign-in…" });
+    const portal = (pendingServer() ?? picked).portal;
+    setState({ step: "working", what: `Finishing ${portal} sign-in…` });
     try {
       const session = await finishEpicSignIn();
-      setState({ step: "working", what: "Getting your lab results and medications from MyChart…" });
+      setState({ step: "working", what: `Getting your lab results and medications from ${session.server.portal}…` });
       const [obs, medReqs] = await Promise.all([
         fetchLabObservations(session),
         // Medications are a bonus: if they fail, the lab results still come through.
@@ -91,7 +104,7 @@ export function EpicImport({
           ? unreadable.length
             ? `Not added (no number): ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? "…" : ""}`
             : undefined
-          : "MyChart didn't share any lab results with a number.",
+          : `${session.server.portal} didn't share any lab results with a number.`,
         meds: null,
       };
       if (medReqs instanceof Error) {
@@ -99,19 +112,20 @@ export function EpicImport({
       } else {
         const meds = medicationRequestsToMeds(medReqs, latest.current.meds);
         if (meds.length) review.meds = meds.map((m) => ({ ...m, include: !m.alreadyListed }));
-        else review.medNote = "MyChart didn't share any active medications.";
+        else review.medNote = `${session.server.portal} didn't share any active medications.`;
       }
       const now = new Date().toISOString();
       try {
         localStorage.setItem(CONNECTED_KEY + uid, now);
+        localStorage.setItem(CONNECTED_KEY + uid + ":" + session.server.id, now);
       } catch {
         // Storage blocked: the status still shows until the page reloads.
       }
-      setConnectedAt(now);
+      review.server = session.server;
       kept = { step: "review", review };
       setState({ step: "review", review });
     } catch (e) {
-      kept = { step: "error", message: (e as Error).message || "Something went wrong with MyChart." };
+      kept = { step: "error", message: (e as Error).message || "Something went wrong with the hospital sign-in." };
       setState(kept);
     } finally {
       started.current = false;
@@ -129,21 +143,20 @@ export function EpicImport({
 
   function connect() {
     stopWaiting.current?.();
-    try {
-      const popup = startEpicSignIn(EPIC_SANDBOX);
-      if (!popup) {
-        setState({ step: "working", what: "Opening MyChart…" });
-        return;
-      }
-      waitForPopup();
-    } catch (e) {
-      setState({ step: "error", message: `Couldn't open MyChart (${(e as Error).message}).` });
-    }
+    const h = picked;
+    setState({ step: "working", what: `Opening ${h.portal}…` });
+    startEpicSignIn(h).then(
+      (popup) => {
+        if (popup) waitForPopup();
+      },
+      (e: Error) => setState({ step: "error", message: `Couldn't open ${h.portal} (${e.message}).` }),
+    );
   }
 
   function waitForPopup() {
     stopWaiting.current?.();
-    setState({ step: "working", what: "Sign in to MyChart in the small window…" });
+    const portal = (pendingServer() ?? picked).portal;
+    setState({ step: "working", what: `Sign in to ${portal} in the small window…` });
       const stop = onEpicPopupReturn(() => {
         stopWaiting.current?.();
         void finish();
@@ -152,7 +165,7 @@ export function EpicImport({
       // open, so don't guess: wait (with a Cancel button), and give up after 10 minutes.
       const timeout = window.setTimeout(() => {
         stopWaiting.current?.();
-        setState({ step: "error", message: "No answer came back from the MyChart window. Please try again." });
+        setState({ step: "error", message: `No answer came back from the ${portal} window. Please try again.` });
       }, 10 * 60 * 1000);
       stopWaiting.current = () => {
         stop();
@@ -188,24 +201,52 @@ export function EpicImport({
 
   return (
     <div className="card report-card">
-      <h2>{connectedAt ? "MyChart" : "Connect MyChart"}</h2>
-      {connectedAt && state.step !== "working" && (
-        <p className="epic-connected" role="status">
-          <span aria-hidden="true">✓</span> Connected to MyChart · last import {whenText(connectedAt)}
-        </p>
-      )}
+      <h2>Connect hospital</h2>
       {(state.step === "idle" || state.step === "error") && (
         <>
           <p className="muted">
-            Sign in to MyChart and approve sharing. Your lab results and medications come straight from your health system, and
-            you check them here before anything is saved. nofr only reads. It never changes anything in MyChart.
+            Sign in to your hospital's patient portal and approve sharing. You check every lab result and medication here
+            before anything is saved. nofr only reads. It never changes anything at your hospital.
           </p>
-          <p className="muted small">Test mode: this connects to {EPIC_SANDBOX.name}, not a real hospital yet.</p>
-          {epicClientId ? (
-            <button className="btn" onClick={connect}>{connectedAt ? "Import again from MyChart" : "Connect MyChart"}</button>
+          <div className="hospital-picks" role="radiogroup" aria-label="Hospital">
+            {(Object.keys(SYSTEM_NAMES) as HospitalServer["vendor"][]).map((vendor) => (
+              <div className="hospital-group" key={vendor}>
+                <p className="hospital-system">{SYSTEM_NAMES[vendor]}</p>
+                {HOSPITALS.filter((h) => h.vendor === vendor).map((h) => {
+                  const last = readConnectedAt(uid, h.id);
+                  return (
+                    <button
+                      key={h.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={picked.id === h.id}
+                      className={`hospital-pick${picked.id === h.id ? " on" : ""}`}
+                      onClick={() => pick(h)}
+                    >
+                      <span className="hospital-radio" aria-hidden="true" />
+                      <span className="hospital-text">
+                        <strong>
+                          {h.name}
+                          {last && <span className="hospital-tag">Connected</span>}
+                        </strong>
+                        <span className="muted small">{last ? `${h.sub} · last import ${whenText(last)}` : h.sub}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          {clientIdFor(picked) ? (
+            <button className="btn hospital-go" onClick={connect}>
+              Continue to {picked.name}
+            </button>
           ) : (
-            <p className="muted small">MyChart isn't set up for this site yet (VITE_EPIC_CLIENT_ID is missing).</p>
+            <p className="muted small">
+              {picked.name} isn't set up for this site yet ({picked.vendor === "oracle" ? "VITE_CERNER_CLIENT_ID" : "VITE_EPIC_CLIENT_ID"} is missing).
+            </p>
           )}
+          <p className="muted small">nofr reads lab results, medications and your name only. It never sees your portal password.</p>
           {state.step === "error" && <p className="muted">{state.message}</p>}
         </>
       )}
@@ -233,7 +274,7 @@ export function EpicImport({
             <ImportReview
               rows={review.rows}
               setRows={(rows) => update({ ...review, rows })}
-              initialClinic="MyChart"
+              initialClinic={review.server?.portal ?? "MyChart"}
               note={review.labNote}
               onSave={(rows) => { onSave(rows); update({ ...review, rows: null, labNote: undefined }); }}
               onCancel={() => update({ ...review, rows: null, labNote: undefined })}
@@ -245,7 +286,7 @@ export function EpicImport({
           <h3>Medications</h3>
           {review.meds ? (
             <div className="epic-meds">
-              <p className="muted small">Active medications in MyChart. Tick the ones to add to your list. You can edit them afterwards.</p>
+              <p className="muted small">Active medications in {review.server?.portal ?? "MyChart"}. Tick the ones to add to your list. You can edit them afterwards.</p>
               {review.meds.map((m, i) => (
                 <label className="row epic-med" key={m.med.name}>
                   <input
@@ -285,12 +326,16 @@ export function EpicImport({
   );
 }
 
-// When the last MyChart import worked. Only the time is kept on this device, never the sign-in.
+// When the last hospital import worked (any hospital, or one by id). Only the
+// time is kept on this device, never the sign-in.
 const CONNECTED_KEY = "epic-last-connected:";
 
-export function readConnectedAt(uid: string): string | null {
+export function readConnectedAt(uid: string, hospitalId?: string): string | null {
   try {
-    return localStorage.getItem(CONNECTED_KEY + uid);
+    const any = localStorage.getItem(CONNECTED_KEY + uid);
+    if (!hospitalId) return any;
+    // Imports from before the picker were all from the Epic sandbox.
+    return localStorage.getItem(CONNECTED_KEY + uid + ":" + hospitalId) ?? (hospitalId === "epic-sandbox" ? any : null);
   } catch {
     return null;
   }

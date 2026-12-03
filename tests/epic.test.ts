@@ -88,3 +88,42 @@ describe("Epic medications", () => {
     expect(meds[1].med.notes).toBe("Take 1 tablet by mouth daily");
   });
 });
+
+import { HOSPITALS, MU_HEALTH_CARE, ORACLE_SANDBOX, redirectUri, withEndpoints } from "../src/lib/epic";
+
+describe("Oracle Health (MU Health Care)", () => {
+  it("lists MyChart and MU Health Care in the picker", () => {
+    expect(HOSPITALS.map((h) => h.name)).toContain("MU Health Care");
+    expect(MU_HEALTH_CARE.fhirBase).toBe("https://fhir-myrecord.cerner.com/r4/Vo3nb7XNL_9G2kQXBPPW3-r0QcpkrCy7");
+  });
+
+  it("uses the /cerner/callback address and SMART v2 scopes", () => {
+    expect(redirectUri("https://x.app", MU_HEALTH_CARE)).toBe("https://x.app/cerner/callback");
+    expect(redirectUri("https://x.app", EPIC_SANDBOX)).toBe("https://x.app/epic/callback");
+    const u = new URL(
+      authorizeUrl({ ...ORACLE_SANDBOX, authorize: "https://auth.example/authorize", token: "https://auth.example/token" }, {
+        clientId: "abc", redirectUri: "https://x.app/cerner/callback", state: "s", challenge: "c",
+      }),
+    );
+    expect(u.searchParams.get("scope")).toContain("patient/Observation.rs");
+    expect(u.searchParams.get("aud")).toBe(ORACLE_SANDBOX.fhirBase);
+    expect(u.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+
+  it("finds the sign-in addresses from the SMART configuration", async () => {
+    const realFetch = globalThis.fetch;
+    let asked = "";
+    globalThis.fetch = (async (url: string) => {
+      asked = url;
+      return new Response(JSON.stringify({ authorization_endpoint: "https://a/authorize", token_endpoint: "https://a/token" }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const s = await withEndpoints(MU_HEALTH_CARE);
+      expect(asked).toBe(MU_HEALTH_CARE.fhirBase + "/.well-known/smart-configuration");
+      expect(s.authorize).toBe("https://a/authorize");
+      expect(s.token).toBe("https://a/token");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
