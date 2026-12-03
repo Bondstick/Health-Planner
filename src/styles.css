@@ -799,3 +799,7 @@ body.sheet-open { overflow: hidden; }
 .hospital-review-for { margin: 2px 0 0; font-size: 17px; font-weight: 700; color: #16324f; }
 .hospital-waiting { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff7e6; color: #6b4a0f; font-size: 14px; }
 .hospital-waiting .link { padding: 0; min-height: 0; font-weight: 700; }
+.hospital-delete { justify-self: start; padding: 4px 0; min-height: 32px; font-size: 13px; }
+.hospital-delete-confirm { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #fdecea; color: #5c1a14; font-size: 14px; }
+.hospital-delete-confirm p { margin: 0 0 4px; }
+.btn.danger { background: #b3261e; color: #fff; }

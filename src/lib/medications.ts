@@ -7,6 +7,7 @@ export type Medication = {
   dose: string; // e.g. "10 mg"
   frequency: string; // e.g. "once a day"
   notes: string;
+  source?: string; // the hospital it was imported from (a HOSPITALS id), when it came from one
 };
 
 // Longest value accepted for each text field. The Firestore rules use the same limits.
@@ -28,6 +29,7 @@ export function cleanMedication(m: Medication): { med: Medication } | { error: s
     dose: m.dose.trim(),
     frequency: m.frequency.trim(),
     notes: m.notes.trim(),
+    ...(m.source ? { source: m.source } : {}),
   };
   if (!med.name) return { error: "Please enter the medication name." };
   for (const k of Object.keys(MED_LIMITS) as (keyof typeof MED_LIMITS)[]) {
