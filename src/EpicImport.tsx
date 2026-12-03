@@ -44,7 +44,7 @@ let browsingRef = false;
 
 type State =
   | { step: "idle" }
-  | { step: "working"; what: string }
+  | { step: "working"; what: string; progress?: string }
   | { step: "review"; review: Review }
   | { step: "error"; message: string };
 
@@ -125,6 +125,8 @@ export function EpicImport({
   }
   const [addingMeds, setAddingMeds] = useState(false);
   const started = useRef(false);
+  // The import under way, so Cancel can stop it.
+  const abortRef = useRef<AbortController | null>(null);
   const stopWaiting = useRef<(() => void) | null>(null);
   // The latest lists, for when the small window reports back later.
   const latest = useRef({ existing, meds: medications.meds });
@@ -137,12 +139,24 @@ export function EpicImport({
     setState({ step: "working", what: `Finishing ${portal} sign-in…` });
     try {
       const session = await finishEpicSignIn();
-      setState({ step: "working", what: `Getting your lab results and medications from ${session.server.portal}…` });
+      const what = `Getting your lab results and medications from ${session.server.portal}…`;
+      setState({ step: "working", what });
+      const ctl = new AbortController();
+      abortRef.current = ctl;
+      let labs = 0;
+      let medsSoFar = 0;
+      const show = () =>
+        setState({
+          step: "working",
+          what,
+          progress: `${labs} lab ${labs === 1 ? "result" : "results"} and ${medsSoFar} ${medsSoFar === 1 ? "medication" : "medications"} so far. Big histories can take a minute or two.`,
+        });
       const [obs, medReqs] = await Promise.all([
-        fetchLabObservations(session),
+        fetchLabObservations(session, { signal: ctl.signal, onPage: (n) => { labs = n; show(); } }),
         // Medications are a bonus: if they fail, the lab results still come through.
-        fetchActiveMedicationRequests(session).catch((e: Error) => e),
+        fetchActiveMedicationRequests(session, { signal: ctl.signal, onPage: (n) => { medsSoFar = n; show(); } }).catch((e: Error) => e),
       ]);
+      abortRef.current = null;
       const { rows, unreadable } = observationsToRows(obs);
       const review: Review = {
         rows: rows.length ? toImportRows(rows, latest.current.existing, "epic") : null,
@@ -173,6 +187,12 @@ export function EpicImport({
       kept = { step: "review", review };
       setState({ step: "review", review });
     } catch (e) {
+      const cancelled = abortRef.current?.signal.aborted;
+      abortRef.current = null;
+      if (cancelled) {
+        setState({ step: "idle" });
+        return;
+      }
       kept = { step: "error", message: (e as Error).message || "Something went wrong with the hospital sign-in." };
       setState(kept);
     } finally {
@@ -337,11 +357,18 @@ export function EpicImport({
       {state.step === "working" && (
         <>
           <p className="muted">{state.what}</p>
-          {stopWaiting.current && (
+          {state.progress !== undefined || abortRef.current ? (
+            <>
+              <div className="import-progress" aria-hidden="true"><span /></div>
+              {state.progress && <p className="muted small" role="status">{state.progress}</p>}
+            </>
+          ) : null}
+          {(stopWaiting.current || abortRef.current) && (
             <button
               className="btn secondary"
               onClick={() => {
                 stopWaiting.current?.();
+                abortRef.current?.abort();
                 forgetEpicSignIn();
                 setState({ step: "idle" });
               }}

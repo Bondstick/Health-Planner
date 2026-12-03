@@ -803,3 +803,9 @@ body.sheet-open { overflow: hidden; }
 .hospital-delete-confirm { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #fdecea; color: #5c1a14; font-size: 14px; }
 .hospital-delete-confirm p { margin: 0 0 4px; }
 .btn.danger { background: #b3261e; color: #fff; }
+
+/* Connect hospital: a moving bar while results come in */
+.import-progress { position: relative; height: 6px; margin: 10px 0 6px; overflow: hidden; border-radius: 999px; background: #e6edf6; }
+.import-progress span { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: 999px; background: #1d5fb8; animation: import-slide 1.2s ease-in-out infinite; }
+@keyframes import-slide { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .import-progress span { animation: none; left: 0; width: 100%; opacity: .5; } }
