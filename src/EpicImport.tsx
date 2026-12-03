@@ -138,19 +138,25 @@ export function EpicImport({
       setState({ step: "working", what });
       const ctl = new AbortController();
       abortRef.current = ctl;
-      let labs = 0;
-      let medsSoFar = 0;
-      const show = () =>
+      // No running counts: the hospital sends raw records (repeats, refills,
+      // rows with no number), so the real numbers only show on the summary.
+      // A clock shows it's still working.
+      const t0 = Date.now();
+      const show = () => {
+        const sec = Math.round((Date.now() - t0) / 1000);
         setState({
           step: "working",
           what,
-          progress: `${labs} lab ${labs === 1 ? "result" : "results"} and ${medsSoFar} ${medsSoFar === 1 ? "medication" : "medications"} so far. Big histories can take a minute or two.`,
+          progress: `Reading your records… ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}. Big histories can take a few minutes.`,
         });
+      };
+      show();
+      const clock = window.setInterval(show, 1000);
       const [obs, medReqs] = await Promise.all([
-        fetchLabObservations(session, { signal: ctl.signal, onPage: (n) => { labs = n; show(); } }),
+        fetchLabObservations(session, { signal: ctl.signal }),
         // Medications are a bonus: if they fail, the lab results still come through.
-        fetchActiveMedicationRequests(session, { signal: ctl.signal, onPage: (n) => { medsSoFar = n; show(); } }).catch((e: Error) => e),
-      ]);
+        fetchActiveMedicationRequests(session, { signal: ctl.signal }).catch((e: Error) => e),
+      ]).finally(() => window.clearInterval(clock));
       abortRef.current = null;
       const { rows, unreadable } = observationsToRows(obs);
       const review: Review = {
