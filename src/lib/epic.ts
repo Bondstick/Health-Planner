@@ -384,12 +384,14 @@ async function searchAll<T>(s: EpicSession, type: string, params: Record<string,
 }
 
 export function fetchLabObservations(s: EpicSession): Promise<FhirObservation[]> {
-  return searchAll<FhirObservation>(s, "Observation", { category: "laboratory" }, "lab results");
+  // Oracle Health sends 10 a page unless asked, which makes a long history slow: ask for 100.
+  const params: Record<string, string> = s.server.vendor === "oracle" ? { category: "laboratory", _count: "100" } : { category: "laboratory" };
+  return searchAll<FhirObservation>(s, "Observation", params, "lab results");
 }
 
 export function fetchActiveMedicationRequests(s: EpicSession): Promise<FhirMedicationRequest[]> {
   // Oracle Health is asked for all of them; only active ones are kept further on.
-  const params: Record<string, string> = s.server.vendor === "oracle" ? {} : { status: "active" };
+  const params: Record<string, string> = s.server.vendor === "oracle" ? { _count: "100" } : { status: "active" };
   return searchAll<FhirMedicationRequest>(s, "MedicationRequest", params, "medications");
 }
 
@@ -463,6 +465,7 @@ export function observationsToRows(obs: FhirObservation[]): { rows: RawRow[]; un
 export type FhirMedicationRequest = {
   resourceType: "MedicationRequest";
   status?: string;
+  authoredOn?: string;
   medicationCodeableConcept?: { text?: string; coding?: Coding[] };
   medicationReference?: { display?: string };
   dosageInstruction?: {
@@ -493,7 +496,8 @@ function frequencyOf(t: NonNullable<FhirMedicationRequest["dosageInstruction"]>[
 
 const clip = (v: string, n: number) => (v.length > n ? v.slice(0, n - 1).trimEnd() + "…" : v);
 
-export type EpicMedication = { med: Medication; alreadyListed: boolean };
+// prescribed: when it was ordered (YYYY-MM-DD), when the hospital says.
+export type EpicMedication = { med: Medication; alreadyListed: boolean; prescribed?: string };
 
 // Active MedicationRequests -> medications in the app's own shape (name, dose,
 // how often, notes). One per name; names already in the list are flagged.
@@ -501,7 +505,9 @@ export function medicationRequestsToMeds(reqs: FhirMedicationRequest[], existing
   const have = new Set(existing.map((m) => m.name.trim().toLowerCase()));
   const seen = new Set<string>();
   const out: EpicMedication[] = [];
-  for (const r of reqs) {
+  // Newest order first, so a medication ordered several times keeps its latest date.
+  const byDate = [...reqs].sort((a, b) => (b.authoredOn ?? "").localeCompare(a.authoredOn ?? ""));
+  for (const r of byDate) {
     if (r.status && r.status !== "active") continue;
     const name = (r.medicationCodeableConcept?.text || r.medicationCodeableConcept?.coding?.find((c) => c.display)?.display || r.medicationReference?.display || "").trim();
     if (!name || seen.has(name.toLowerCase())) continue;
@@ -519,7 +525,22 @@ export function medicationRequestsToMeds(reqs: FhirMedicationRequest[], existing
         notes: clip(notes, MED_LIMITS.notes),
       },
       alreadyListed: have.has(name.toLowerCase()),
+      prescribed: /^\d{4}-\d{2}-\d{2}/.test(r.authoredOn ?? "") ? r.authoredOn!.slice(0, 10) : undefined,
     });
   }
   return out.sort((a, b) => a.med.name.localeCompare(b.med.name));
+}
+
+// "Tick the latest N": newest first (undated last), and only the N newest that
+// aren't already in your list are ticked. 0 ticks none; null ticks every new one.
+export function tickLatest<T extends EpicMedication & { include: boolean }>(meds: T[], n: number | null): T[] {
+  const sorted = [...meds].sort(
+    (a, b) => (b.prescribed ?? "").localeCompare(a.prescribed ?? "") || a.med.name.localeCompare(b.med.name),
+  );
+  let left = n ?? Infinity;
+  return sorted.map((m) => {
+    const include = !m.alreadyListed && left > 0;
+    if (include) left--;
+    return { ...m, include };
+  });
 }
