@@ -790,3 +790,12 @@ body.sheet-open { overflow: hidden; }
 .meds-latest { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; padding: 10px 12px; border: 1px solid #cfdcee; border-radius: 14px; background: #f4f8fe; font-size: 14px; font-weight: 600; color: #16324f; }
 .meds-latest input { width: 64px; padding: 6px 8px; border: 1px solid #c9d3de; border-radius: 10px; font: inherit; text-align: center; background: #fff; }
 .meds-latest-count { margin-left: auto; font-size: 12px; font-weight: 700; color: #1d5fb8; }
+.hospital-card { display: grid; gap: 3px; padding: 13px 14px; border: 1px solid #e2e8ef; border-radius: 16px; background: #fff; }
+.hospital-name { font-size: 15px; color: #16324f; }
+.hospital-actions { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.hospital-actions .btn { margin: 0; }
+.link.danger { color: #b3261e; font-weight: 700; }
+.hospital-back { font-weight: 700; padding: 0; min-height: 32px; }
+.hospital-review-for { margin: 2px 0 0; font-size: 17px; font-weight: 700; color: #16324f; }
+.hospital-waiting { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff7e6; color: #6b4a0f; font-size: 14px; }
+.hospital-waiting .link { padding: 0; min-height: 0; font-weight: 700; }

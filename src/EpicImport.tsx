@@ -40,6 +40,7 @@ type Review = {
 
 // The hospital last picked, kept while you visit other pages.
 let keptPick: HospitalServer | null = null;
+let browsingRef = false;
 
 type State =
   | { step: "idle" }
@@ -83,6 +84,17 @@ export function EpicImport({
   };
   const [medErr, setMedErr] = useState<string | null>(null);
   const [latestN, setLatestN] = useState("");
+  // Looking at the hospital list while a review waits ("‹ All hospitals").
+  const [browsing, setBrowsing] = useState(() => browsingRef);
+  const showList = (b: boolean) => {
+    browsingRef = b;
+    setBrowsing(b);
+  };
+  const [, bump] = useState(0);
+  function disconnect(h: HospitalServer) {
+    forgetConnected(uid, h.id);
+    bump((n) => n + 1);
+  }
   const [addingMeds, setAddingMeds] = useState(false);
   const started = useRef(false);
   const stopWaiting = useRef<(() => void) | null>(null);
@@ -129,6 +141,7 @@ export function EpicImport({
         // Storage blocked: the status still shows until the page reloads.
       }
       review.server = session.server;
+      showList(false);
       kept = { step: "review", review };
       setState({ step: "review", review });
     } catch (e) {
@@ -148,9 +161,11 @@ export function EpicImport({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function connect() {
+  function connect(h: HospitalServer) {
     stopWaiting.current?.();
-    const h = picked;
+    pick(h);
+    browsingRef = false;
+    setBrowsing(false);
     setState({ step: "working", what: `Opening ${h.portal}…` });
     startEpicSignIn(h).then(
       (popup) => {
@@ -183,6 +198,7 @@ export function EpicImport({
 
   // Close the review once both parts are saved or skipped.
   function update(review: Review) {
+    if (review.rows === null && review.meds === null) showList(false);
     setState(review.rows === null && review.meds === null ? { step: "idle" } : { step: "review", review });
   }
 
@@ -204,56 +220,65 @@ export function EpicImport({
     }
   }
 
-  const review = state.step === "review" ? state.review : null;
+  const review = state.step === "review" && !browsing ? state.review : null;
+  const waitingReview = state.step === "review" && browsing ? state.review : null;
+  const listing = state.step === "idle" || state.step === "error" || waitingReview !== null;
 
   return (
     <div className="card report-card">
       <h2>Connect hospital</h2>
-      {(state.step === "idle" || state.step === "error") && (
+      {listing && (
         <>
           <p className="muted">
             Sign in to your hospital's patient portal and approve sharing. You check every lab result and medication here
             before anything is saved. nofr only reads. It never changes anything at your hospital.
           </p>
-          <div className="hospital-picks" role="radiogroup" aria-label="Hospital">
+          {waitingReview && (
+            <p className="hospital-waiting">
+              Your {waitingReview.server?.name ?? "hospital"} review isn't finished.{" "}
+              <button className="link" onClick={() => showList(false)}>Finish it</button>
+            </p>
+          )}
+          <div className="hospital-picks">
             {(Object.keys(SYSTEM_NAMES) as HospitalServer["vendor"][]).map((vendor) => (
               <div className="hospital-group" key={vendor}>
                 <p className="hospital-system">{SYSTEM_NAMES[vendor]}</p>
                 {HOSPITALS.filter((h) => h.vendor === vendor).map((h) => {
                   const last = readConnectedAt(uid, h.id);
+                  const ready = Boolean(clientIdFor(h));
                   return (
-                    <button
-                      key={h.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={picked.id === h.id}
-                      className={`hospital-pick${picked.id === h.id ? " on" : ""}`}
-                      onClick={() => pick(h)}
-                    >
-                      <span className="hospital-radio" aria-hidden="true" />
-                      <span className="hospital-text">
-                        <strong>
-                          {h.name}
-                          {last && <span className="hospital-tag">Connected</span>}
-                        </strong>
-                        <span className="muted small">{last ? `${h.sub} · last import ${whenText(last)}` : h.sub}</span>
-                      </span>
-                    </button>
+                    <div key={h.id} className="hospital-card">
+                      <strong className="hospital-name">
+                        {h.name}
+                        {last && <span className="hospital-tag">Connected</span>}
+                      </strong>
+                      <span className="muted small">{last ? `Last import ${whenText(last)}` : h.sub}</span>
+                      {ready ? (
+                        <div className="hospital-actions">
+                          <button className={`btn${last ? " secondary" : ""}`} onClick={() => connect(h)}>
+                            {last ? "Import again" : "Connect"}
+                          </button>
+                          {last && (
+                            <button className="link danger" onClick={() => disconnect(h)}>
+                              Disconnect
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="muted small">
+                          Not set up for this site yet ({h.vendor === "oracle" ? "VITE_CERNER_CLIENT_ID" : "VITE_EPIC_CLIENT_ID"} is missing).
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
               </div>
             ))}
           </div>
-          {clientIdFor(picked) ? (
-            <button className="btn hospital-go" onClick={connect}>
-              Continue to {picked.name}
-            </button>
-          ) : (
-            <p className="muted small">
-              {picked.name} isn't set up for this site yet ({picked.vendor === "oracle" ? "VITE_CERNER_CLIENT_ID" : "VITE_EPIC_CLIENT_ID"} is missing).
-            </p>
-          )}
-          <p className="muted small">nofr reads lab results, medications and your name only. It never sees your portal password.</p>
+          <p className="muted small">
+            nofr reads lab results, medications and your name only. It never sees your portal password. Disconnect only
+            clears the status here: nofr never keeps the hospital sign-in, and results you saved stay saved.
+          </p>
           {state.step === "error" && <p className="muted">{state.message}</p>}
         </>
       )}
@@ -276,6 +301,8 @@ export function EpicImport({
       )}
       {review && (
         <>
+          <button className="link hospital-back" onClick={() => showList(true)}>‹ All hospitals</button>
+          {review.server && <p className="hospital-review-for">{review.server.name}</p>}
           <h3>Lab results</h3>
           {review.rows ? (
             <ImportReview
@@ -370,7 +397,10 @@ export function readConnectedAt(uid: string, hospitalId?: string): string | null
     const any = localStorage.getItem(CONNECTED_KEY + uid);
     if (!hospitalId) return any;
     // Imports from before the picker were all from the Epic sandbox.
-    return localStorage.getItem(CONNECTED_KEY + uid + ":" + hospitalId) ?? (hospitalId === "epic-sandbox" ? any : null);
+    const own = localStorage.getItem(CONNECTED_KEY + uid + ":" + hospitalId);
+    if (own || hospitalId !== "epic-sandbox") return own;
+    // The old single time counts for MyChart only if no hospital has its own time yet.
+    return HOSPITALS.some((h) => localStorage.getItem(CONNECTED_KEY + uid + ":" + h.id)) ? null : any;
   } catch {
     return null;
   }
@@ -398,4 +428,20 @@ function refreshKept(s: State, existing: Result[]): State {
     ? { ...s.review, rows: null, labNote: "These results are saved." }
     : { ...s.review, rows };
   return { step: "review", review };
+}
+
+// Disconnect: forget when this hospital was last imported (nofr keeps nothing else).
+export function forgetConnected(uid: string, hospitalId: string): void {
+  try {
+    localStorage.removeItem(CONNECTED_KEY + uid + ":" + hospitalId);
+    // Before the picker, one time stood for the Epic sandbox; it also drives My Data's "Connected" tag.
+    const left = HOSPITALS.some((h) => h.id !== hospitalId && localStorage.getItem(CONNECTED_KEY + uid + ":" + h.id));
+    if (hospitalId === "epic-sandbox" || !left) localStorage.removeItem(CONNECTED_KEY + uid);
+    if (left && hospitalId === "epic-sandbox") {
+      const any = HOSPITALS.map((h) => localStorage.getItem(CONNECTED_KEY + uid + ":" + h.id)).find(Boolean);
+      if (any) localStorage.setItem(CONNECTED_KEY + uid, any);
+    }
+  } catch {
+    // Storage blocked: nothing kept to forget.
+  }
 }
