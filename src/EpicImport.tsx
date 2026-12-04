@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { HospitalReview, ImportDone, type Review } from "./HospitalReview";
+import { HospitalDirectory } from "./HospitalDirectory";
 import { DEFAULT_RANGE, applyRange } from "./lib/hospitalReview";
 import { toResults } from "./lib/importRows";
 import type { MedicationsState } from "./Medications";
@@ -284,6 +285,61 @@ export function EpicImport({
     });
   }
 
+  // One hospital's card: status, Connect / Import again / Disconnect, and delete.
+  function hospitalCard(h: HospitalServer, featured = false) {
+    const last = readConnectedAt(uid, h.id);
+    const ready = Boolean(clientIdFor(h));
+    return (
+      <div key={h.id} className={`hospital-card${featured ? " featured" : ""}`}>
+        <strong className="hospital-name">
+          {h.name}
+          {h.test && <span className="test-tag">TEST</span>}
+          {last ? <span className="hospital-tag">Connected</span> : featured && <span className="hospital-tag">Available now</span>}
+        </strong>
+        <span className="muted small">{last ? `Last import ${whenText(last)}` : h.sub}</span>
+        {ready ? (
+          <div className="hospital-actions">
+            <button className={`btn${last ? " secondary" : ""}`} onClick={() => connect(h)}>
+              {last ? "Import again" : "Connect"}
+            </button>
+            {last && (
+              <button className="link danger" onClick={() => disconnect(h)}>
+                Disconnect
+              </button>
+            )}
+          </div>
+        ) : (
+          <span className="muted small">
+            Not set up for this site yet ({h.vendor === "oracle" ? "VITE_CERNER_CLIENT_ID" : "VITE_EPIC_CLIENT_ID"} is missing).
+          </span>
+        )}
+        {(() => {
+          const f = fromHospital(h);
+          if (!f.results.length && !f.meds.length) return null;
+          const what = [
+            f.results.length && `${f.results.length} ${f.results.length === 1 ? "result" : "results"}`,
+            f.meds.length && `${f.meds.length} ${f.meds.length === 1 ? "medication" : "medications"}`,
+          ].filter(Boolean).join(" and ");
+          return confirmDelete === h.id ? (
+            <div className="hospital-delete-confirm" role="alertdialog" aria-label={`Delete data from ${h.name}`}>
+              <p>Delete {what} from {h.name}? This can't be undone. Results from other hospitals, PDFs and hand entry stay.</p>
+              <div className="hospital-actions">
+                <button className="btn danger" disabled={deleting} onClick={() => deleteFrom(h)}>
+                  {deleting ? "Deleting…" : "Delete"}
+                </button>
+                <button className="btn secondary" disabled={deleting} onClick={() => setConfirmDelete(null)}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <button className="link danger hospital-delete" onClick={() => { setDeleteNote(null); setConfirmDelete(h.id); }}>
+              Delete results from this hospital ({what})
+            </button>
+          );
+        })()}
+      </div>
+    );
+  }
+
   const testMode = mode === "test";
   const hospitals = HOSPITALS.filter((h) => Boolean(h.test) === testMode);
   // A review started from the other row waits there.
@@ -320,66 +376,18 @@ export function EpicImport({
               <button className="link" onClick={() => showList(false)}>Finish it</button>
             </p>
           )}
+          {!testMode ? (
+            <HospitalDirectory card={hospitalCard} />
+          ) : (
           <div className="hospital-picks">
             {(Object.keys(SYSTEM_NAMES) as HospitalServer["vendor"][]).filter((v) => hospitals.some((h) => h.vendor === v)).map((vendor) => (
               <div className="hospital-group" key={vendor}>
                 <p className="hospital-system">{SYSTEM_NAMES[vendor]}</p>
-                {hospitals.filter((h) => h.vendor === vendor).map((h) => {
-                  const last = readConnectedAt(uid, h.id);
-                  const ready = Boolean(clientIdFor(h));
-                  return (
-                    <div key={h.id} className="hospital-card">
-                      <strong className="hospital-name">
-                        {h.name}
-                        {h.test && <span className="test-tag">TEST</span>}
-                        {last && <span className="hospital-tag">Connected</span>}
-                      </strong>
-                      <span className="muted small">{last ? `Last import ${whenText(last)}` : h.sub}</span>
-                      {ready ? (
-                        <div className="hospital-actions">
-                          <button className={`btn${last ? " secondary" : ""}`} onClick={() => connect(h)}>
-                            {last ? "Import again" : "Connect"}
-                          </button>
-                          {last && (
-                            <button className="link danger" onClick={() => disconnect(h)}>
-                              Disconnect
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="muted small">
-                          Not set up for this site yet ({h.vendor === "oracle" ? "VITE_CERNER_CLIENT_ID" : "VITE_EPIC_CLIENT_ID"} is missing).
-                        </span>
-                      )}
-                      {(() => {
-                        const f = fromHospital(h);
-                        if (!f.results.length && !f.meds.length) return null;
-                        const what = [
-                          f.results.length && `${f.results.length} ${f.results.length === 1 ? "result" : "results"}`,
-                          f.meds.length && `${f.meds.length} ${f.meds.length === 1 ? "medication" : "medications"}`,
-                        ].filter(Boolean).join(" and ");
-                        return confirmDelete === h.id ? (
-                          <div className="hospital-delete-confirm" role="alertdialog" aria-label={`Delete data from ${h.name}`}>
-                            <p>Delete {what} from {h.name}? This can't be undone. Results from other hospitals, PDFs and hand entry stay.</p>
-                            <div className="hospital-actions">
-                              <button className="btn danger" disabled={deleting} onClick={() => deleteFrom(h)}>
-                                {deleting ? "Deleting…" : "Delete"}
-                              </button>
-                              <button className="btn secondary" disabled={deleting} onClick={() => setConfirmDelete(null)}>Cancel</button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button className="link danger hospital-delete" onClick={() => { setDeleteNote(null); setConfirmDelete(h.id); }}>
-                            Delete results from this hospital ({what})
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  );
-                })}
+                {hospitals.filter((h) => h.vendor === vendor).map((h) => hospitalCard(h))}
               </div>
             ))}
           </div>
+          )}
           {deleteNote && <p className="hospital-waiting" role="status">{deleteNote}</p>}
           <p className="muted small">
             nofr reads lab results, medications and your name only. It never sees your portal password. Disconnect only
