@@ -929,3 +929,8 @@ button.hr-card:hover { border-color: #c9d8ec; background: #fbfcfe; }
   .sc-coach { left: auto; right: 0; top: 170px; width: 270px; }
   .sc-watch, .sc-brief { display: none; }
 }
+
+/* Privacy / Terms links (login footer + Settings About card) */
+.auth-fine a { color: #5b6b78; text-decoration: underline; text-underline-offset: 2px; }
+.settings-legal { margin: 4px 0 12px; font-size: 14px; }
+.settings-legal a { color: #1d6fa5; font-weight: 600; }
