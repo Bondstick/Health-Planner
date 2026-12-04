@@ -97,8 +97,8 @@ export function HospitalDirectory({ card }: { card: (h: HospitalServer, featured
       {list && query.trim() && shown.length === 30 && <p className="muted small">Showing the first 30. Type more to narrow it down.</p>}
 
       <p className="dir-note">
-        <b>MyChart (Epic) hospitals</b> like BJC, Mercy and SSM Health are coming soon too. Can't find yours? Import a PDF or
-        paste your report instead.
+        <b>More hospital systems coming soon</b>, including MyChart (Epic) hospitals like BJC, Mercy and SSM Health. Can't find
+        yours? Import a PDF or paste your report instead.
       </p>
     </div>
   );
