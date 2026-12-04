@@ -950,8 +950,8 @@ const SHEET_TITLES: Record<DataSheet, string> = {
   mychart: "Connect hospital · Testing",
   hospital: "Connect hospital · Production",
   pdf: "Import a lab report PDF",
-  text: "Paste report text",
-  hand: "Enter results by hand",
+  text: "Smart paste",
+  hand: "Quick add",
   vitals: "Vitals",
   meds: "Medications",
   habits: "Current habits",
@@ -1023,8 +1023,8 @@ function AddResults({
       ? [{ id: "hospital" as const, icon: "link" as const, tone: "g", title: "Connect hospital · Production", sub: "MU Health Care", status: realConnected ? "Connected" : undefined }]
       : []),
     { id: "pdf", icon: "pdf", tone: "", title: "Import a PDF", sub: "Clinic \"Result Trends\" or Labcorp" },
-    { id: "text", icon: "text", tone: "p", title: "Paste report text", ai: true, sub: "For any other lab report" },
-    { id: "hand", icon: "pen", tone: "", title: "Enter results by hand", sub: "Date, clinic and value" },
+    { id: "text", icon: "text", tone: "p", title: "Smart paste", ai: true, sub: "Drop in text, AI sorts it out" },
+    { id: "hand", icon: "pen", tone: "", title: "Quick add", sub: "Enter a single result" },
   ];
   const detailRows: DataRowProps[] = [
     { id: "vitals", icon: "heart", tone: "o", title: "Vitals", sub: vitalBits.length ? vitalBits.join(" · ") : "Blood pressure, weight, heart rate" },
