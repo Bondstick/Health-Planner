@@ -886,3 +886,43 @@ button.hr-card:hover { border-color: #c9d8ec; background: #fbfcfe; }
 .dir-text span { font-size: 12px; color: #6b7785; }
 .dir-soon { flex: none; font-size: 11px; font-weight: 800; color: #7b8a9a; background: #f1f4f8; border-radius: 20px; padding: 3px 9px; white-space: nowrap; }
 .dir-note { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #f6f8fb; font-size: 13px; color: #4a5a6b; line-height: 1.45; }
+
+/* Desktop login: product showcase (Krishna picked option B, Dec 4, 2026). Phones and tablets keep the single column. */
+.auth-stage, .auth-desk-notes, .auth-chips { display: none; }
+@media (min-width: 1024px) {
+  .auth-page { display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: auto auto 1fr auto; column-gap: clamp(40px, 6vw, 96px); align-content: start; align-items: start; padding: 48px clamp(40px, 5.5vw, 80px) 40px; max-width: 1600px; margin: 0 auto; background: radial-gradient(70% 70% at 90% 0%, #2a5fa3 0%, #16324f 45%, #0b1c30 100%); justify-content: stretch; }
+  body:has(.auth-page) { background: #0b1c30; }
+  .auth-hero { grid-column: 1; grid-row: 1 / 4; padding: 0; max-width: none; width: auto; }
+  .auth-logo { height: 36px; }
+  .auth-headline { font-size: clamp(52px, 4.6vw, 66px); letter-spacing: -2px; line-height: 1.02; margin-top: 48px; }
+  .auth-tagline { font-size: 18px; line-height: 1.5; max-width: 520px; margin-top: 18px; }
+  .auth-hero .auth-preview { display: none; }
+  .auth-sheet { grid-column: 2; grid-row: 2; align-self: start; max-width: 420px; width: 420px; margin-top: 84px; border-radius: 28px; padding: 34px 34px 26px; box-shadow: 0 30px 60px -20px rgba(5,16,30,.45); }
+  .auth-sheet h2 { font-size: 26px; letter-spacing: -.4px; }
+  .auth-desk-notes { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; gap: 10px; margin-top: 22px; padding-left: 8px; font-size: 13.5px; color: #9fb3cb; }
+  .auth-chips { grid-column: 1 / -1; grid-row: 4; display: flex; flex-wrap: wrap; gap: 12px; list-style: none; padding: 0; margin: 36px 0 0; }
+  .auth-chips li { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); font-size: 13.5px; color: #dbe6f3; }
+  .auth-chips li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #36c28a; }
+  .auth-stage { display: block; position: relative; height: 430px; margin-top: 40px; max-width: 780px; }
+  .auth-glass { position: absolute; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 22px; padding: 18px 20px; color: #fff; backdrop-filter: blur(10px); box-shadow: 0 30px 50px -25px rgba(0,0,0,.6); }
+  .auth-glass .auth-preview-top strong { color: #fff; font-weight: 600; }
+  .auth-pill.warn { background: rgba(242,201,109,.2); color: #f7dfa4; }
+  .sc-big { font-size: 30px; font-weight: 700; margin-top: 4px; }
+  .sc-big small { font-size: 14px; color: #9fb3cb; font-weight: 500; }
+  .sc-chart { left: 0; top: 0; width: min(430px, 56%); }
+  .sc-watch { left: max(38%, 290px); top: 205px; width: 250px; }
+  .sc-note { font-size: 12.5px; color: #f7dfa4; margin-top: 4px; }
+  .sc-coach { left: 60%; top: -10px; width: 300px; background: #fff; color: #16324f; border: 0; transform: rotate(1.5deg); }
+  .sc-coach h4 { margin: 0; font-size: 15px; font-weight: 700; }
+  .sc-row { display: flex; gap: 10px; margin-top: 10px; font-size: 13px; line-height: 1.4; color: #3b4a5a; }
+  .sc-row i { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .sc-row b { display: block; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; margin-bottom: 2px; }
+  .sc-brief { left: 4%; top: 250px; width: 250px; }
+  .sc-brief p { font-size: 13.5px; color: #dbe6f3; line-height: 1.45; margin: 10px 0 0; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .auth-stage { height: 400px; }
+  .sc-chart { width: 78%; }
+  .sc-coach { left: auto; right: 0; top: 170px; width: 270px; }
+  .sc-watch, .sc-brief { display: none; }
+}

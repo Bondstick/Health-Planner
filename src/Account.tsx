@@ -119,6 +119,7 @@ export function AuthScreen() {
         <h1 className="auth-headline">Your labs.<br /><em>No for real.</em></h1>
         <p className="auth-tagline">Every clinic, one timeline. See five years of your numbers and know what to ask your doctor.</p>
         {mode === "login" && <TrendPreview />}
+        <Showcase />
       </div>
       <main className="auth-sheet">
         <h2>{title}</h2>
@@ -159,6 +160,50 @@ export function AuthScreen() {
         </div>
         <p className="auth-fine">We keep your results, never your PDFs.<br />Not medical advice. Check results with your doctor.</p>
       </main>
+      <div className="auth-desk-notes" aria-hidden="true">
+        <span>🏥 MyChart (Epic) and Oracle Health hospitals</span>
+        <span>🔒 Names and birth dates never go to AI</span>
+      </div>
+      <ul className="auth-chips" aria-label="What nofr does">
+        {["Connect your hospital", "PDF import", "Smart paste ✦", "Five-year trends", "Coach me ✦", "Doctor visit brief", "Vitals and wearables"].map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Desktop only (hidden under 1024px by CSS): decorative sample cards showing what the app does.
+function Showcase() {
+  return (
+    <div className="auth-stage" aria-hidden="true">
+      <div className="auth-glass sc-chart">
+        <div className="auth-preview-top"><span>HbA1c · 5 years</span><span className="auth-pill">In range</span></div>
+        <div className="sc-big">5.6 <small>%</small></div>
+        <svg viewBox="0 0 390 120" width="100%" height="120">
+          <g stroke="rgba(255,255,255,.08)"><line x1="0" y1="20" x2="390" y2="20" /><line x1="0" y1="55" x2="390" y2="55" /><line x1="0" y1="90" x2="390" y2="90" /></g>
+          <rect x="0" y="34" width="390" height="56" rx="6" fill="rgba(54,194,138,.13)" />
+          <polyline points="10,48 90,62 170,40 250,74 330,66 376,58" fill="none" stroke="#7fb4f5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <g fill="#fff"><circle cx="10" cy="48" r="4" /><circle cx="90" cy="62" r="4" /><circle cx="170" cy="40" r="4" /><circle cx="250" cy="74" r="4" /><circle cx="330" cy="66" r="4" /></g>
+          <circle cx="376" cy="58" r="7" fill="#36c28a" stroke="#fff" strokeWidth="2.5" />
+          <g fill="#8ea6c2" fontSize="11"><text x="0" y="114">2021</text><text x="356" y="114">2026</text></g>
+        </svg>
+      </div>
+      <div className="auth-glass sc-watch">
+        <div className="auth-preview-top"><span>LDL cholesterol</span><span className="auth-pill warn">Near limit</span></div>
+        <div className="sc-big">128 <small>mg/dL</small></div>
+        <div className="sc-note">↑ rising since 2022</div>
+      </div>
+      <div className="auth-glass sc-coach">
+        <h4>✦ Your coach brief</h4>
+        <div className="sc-row"><i style={{ background: "#36c28a" }} /><div><b style={{ color: "#1f8a5e" }}>Going well</b>HbA1c has stayed in range for five years.</div></div>
+        <div className="sc-row"><i style={{ background: "#e0a92e" }} /><div><b style={{ color: "#a77a12" }}>Watch</b>LDL is creeping toward the limit.</div></div>
+        <div className="sc-row"><i style={{ background: "#1d5fb8" }} /><div><b style={{ color: "#1d5fb8" }}>Try this week</b>Three 30-minute walks after dinner.</div></div>
+      </div>
+      <div className="auth-glass sc-brief">
+        <div className="auth-preview-top"><span>Doctor visit brief</span><strong>3 questions</strong></div>
+        <p>"My LDL went from 104 to 128 since 2022. Should we recheck in 6 months?"</p>
+      </div>
     </div>
   );
 }
