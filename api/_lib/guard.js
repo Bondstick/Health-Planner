@@ -36,7 +36,7 @@ export async function requireUser(req, res) {
       algorithms: ["RS256"],
     });
     if (typeof payload.sub !== "string" || !payload.sub) throw new Error("no user");
-    return { uid: payload.sub, token };
+    return { uid: payload.sub, token, email: typeof payload.email === "string" ? payload.email.toLowerCase() : "" };
   } catch {
     res.status(401).json({ error: "Please sign in again to use AI features" });
     return null;
