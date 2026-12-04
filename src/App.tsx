@@ -1544,6 +1544,7 @@ function Settings({
           <li><strong>AI note:</strong> trend notes are written by Google Gemini from the numbers shown in the app. Habit-change markers on the charts show timing, not cause.</li>
           <li><strong>Not medical advice:</strong> optimal ranges are general guides. Check results with your doctor or lab report.</li>
         </ul>
+        <p className="settings-legal"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></p>
       </div>
     </section>
   );

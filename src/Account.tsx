@@ -159,7 +159,7 @@ export function AuthScreen() {
             <span>Have an account? <button className="link" onClick={() => switchTo("login")}>Log in</button></span>
           )}
         </div>
-        <p className="auth-fine">We keep your results, never your PDFs.<br />Not medical advice. Check results with your doctor.</p>
+        <p className="auth-fine">We keep your results, never your PDFs.<br />Not medical advice. Check results with your doctor.<br /><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
       </main>
       <div className="auth-desk-notes" aria-hidden="true">
         <span>🔒 Names and birth dates never go to AI</span>
