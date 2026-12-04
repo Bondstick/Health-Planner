@@ -55,7 +55,7 @@
       <li>We never sell your data, never use it for ads, and never share it with data brokers.</li>
       <li>We keep the results read from your reports, never the PDF files.</li>
       <li>Hospital connections are read-only. We never see your hospital password and never change your medical record.</li>
-      <li>AI features never receive your name, date of birth, email or address.</li>
+      <li>AI features never receive your account details or profile. Pasted and PDF text is cleaned of names, birth dates and contact details first.</li>
       <li>You can delete your results, or your whole account, at any time in Settings.</li>
       <li>If your information is ever exposed in a breach, we will tell you.</li>
     </ul>
@@ -138,7 +138,7 @@
 
   <section class="card" id="ai">
     <h2>5. AI features</h2>
-    <p>Some features are written by Google Gemini, an AI service. They are marked with an "✦ AI" tag and only run when you tap them. Before anything is sent, nofr removes your name, date of birth, email and address. Here is exactly what each feature sends:</p>
+    <p>Some features are written by Google Gemini, an AI service. They are marked with an "✦ AI" tag and only run when you tap them. AI features never receive your account email or your profile (name, date of birth, gender). Most send only lab numbers, dates and ranges. For report text (Smart paste and unfamiliar PDFs), nofr first removes your name, birth date, address, phone, email and patient ID numbers that it can recognize. This works automatically, but it can miss something, so please check pasted text too. Here is exactly what each feature sends:</p>
     <table>
       <thead><tr><th>Feature</th><th>What is sent to Gemini</th></tr></thead>
       <tbody>
@@ -151,7 +151,7 @@
         <tr><td>Reading an unfamiliar PDF</td><td>The report's text, only after you agree. You can see exactly what will be sent first.</td></tr>
       </tbody>
     </table>
-    <p>The request goes from our server to Google using our own account, so Google does not receive your email or account details. <!-- GEMINI-TERMS: free tier. Once Cloud Billing is on for the Gemini key, replace this sentence with: "Google does not use this data to improve its products or train its models." -->Today nofr uses Google's free Gemini service. Under Google's terms for it, Google may use what is sent, and the answers, to improve its products, and trained reviewers at Google may read them. That is why nofr removes identifying details first and sends only what each feature needs. If you prefer not to share this, simply don't use the AI features. Everything else in nofr works without them. AI answers can be wrong and are not medical advice. Each account can make up to 50 AI requests a day.</p>
+    <p>The request goes from our server to Google using our own account, so Google does not receive your email or account details. <!-- GEMINI-TERMS: free tier. Once Cloud Billing is on for the Gemini key, replace this sentence with: "Google does not use this data to improve its products or train its models." -->Today nofr uses Google's free Gemini service. Under Google's terms for it, Google may use what is sent, and the answers, to improve its products, and trained reviewers at Google may read them. That is why nofr sends only what each feature needs and removes identifying details from report text first. If you prefer not to share this, simply don't use the AI features. Everything else in nofr works without them. AI answers can be wrong and are not medical advice. Each account can make up to 50 AI requests a day.</p>
   </section>
 
   <section class="card" id="share">
