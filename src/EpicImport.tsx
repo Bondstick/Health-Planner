@@ -52,7 +52,11 @@ export function EpicImport({
   onSave,
   onShowResults,
   onDeleteResults,
+  mode = "test",
 }: {
+  // "test": the Epic and Oracle test hospitals, for everyone.
+  // "production": real hospitals, for accounts on the server's list.
+  mode?: "test" | "production";
   uid: string;
   existing: Result[];
   medications: MedicationsState;
@@ -280,8 +284,12 @@ export function EpicImport({
     });
   }
 
-  const review = state.step === "review" && !browsing ? state.review : null;
-  const waitingReview = state.step === "review" && browsing ? state.review : null;
+  const testMode = mode === "test";
+  const hospitals = HOSPITALS.filter((h) => Boolean(h.test) === testMode);
+  // A review started from the other row waits there.
+  const otherReview = state.step === "review" && Boolean(state.review.server?.test) !== testMode ? state.review : null;
+  const review = state.step === "review" && !browsing && !otherReview ? state.review : null;
+  const waitingReview = state.step === "review" && (browsing || otherReview) ? state.review : null;
   const listing = state.step === "idle" || state.step === "error" || waitingReview !== null;
   const done = state.step === "done" ? state.done : null;
 
@@ -290,27 +298,40 @@ export function EpicImport({
       <h2>Connect hospital</h2>
       {listing && (
         <>
-          <p className="muted">
-            Sign in to your hospital's patient portal and approve sharing. You check every lab result and medication here
-            before anything is saved. nofr only reads. It never changes anything at your hospital.
-          </p>
-          {waitingReview && (
+          {testMode ? (
+            <p className="muted">
+              Try nofr with a test patient from Epic or Oracle Health. These are made-up records, not real ones. Real
+              hospitals are coming soon.
+            </p>
+          ) : (
+            <p className="muted">
+              Sign in to your hospital's patient portal and approve sharing. You check every lab result and medication here
+              before anything is saved. nofr only reads. It never changes anything at your hospital.
+            </p>
+          )}
+          {waitingReview && otherReview ? (
+            <p className="hospital-waiting">
+              Your {waitingReview.server?.name ?? "hospital"} review is waiting under Connect hospital ·{" "}
+              {testMode ? "Production" : "Testing"}.
+            </p>
+          ) : waitingReview && (
             <p className="hospital-waiting">
               Your {waitingReview.server?.name ?? "hospital"} review isn't finished.{" "}
               <button className="link" onClick={() => showList(false)}>Finish it</button>
             </p>
           )}
           <div className="hospital-picks">
-            {(Object.keys(SYSTEM_NAMES) as HospitalServer["vendor"][]).map((vendor) => (
+            {(Object.keys(SYSTEM_NAMES) as HospitalServer["vendor"][]).filter((v) => hospitals.some((h) => h.vendor === v)).map((vendor) => (
               <div className="hospital-group" key={vendor}>
                 <p className="hospital-system">{SYSTEM_NAMES[vendor]}</p>
-                {HOSPITALS.filter((h) => h.vendor === vendor).map((h) => {
+                {hospitals.filter((h) => h.vendor === vendor).map((h) => {
                   const last = readConnectedAt(uid, h.id);
                   const ready = Boolean(clientIdFor(h));
                   return (
                     <div key={h.id} className="hospital-card">
                       <strong className="hospital-name">
                         {h.name}
+                        {h.test && <span className="test-tag">TEST</span>}
                         {last && <span className="hospital-tag">Connected</span>}
                       </strong>
                       <span className="muted small">{last ? `Last import ${whenText(last)}` : h.sub}</span>
@@ -480,4 +501,15 @@ export function forgetConnected(uid: string, hospitalId: string): void {
 export function clinicNamesFor(h: HospitalServer): string[] {
   const names = [h.name, h.portal, ...(h.vendor === "epic" ? ["MyChart"] : [])];
   return [...new Set(names.map((n) => n.trim().toLowerCase()))];
+}
+
+// When any hospital on one row was last imported ("test" or "production").
+export function connectedAtFor(uid: string, mode: "test" | "production"): string | null {
+  return (
+    HOSPITALS.filter((h) => Boolean(h.test) === (mode === "test"))
+      .map((h) => readConnectedAt(uid, h.id))
+      .filter((t): t is string => Boolean(t))
+      .sort()
+      .pop() ?? null
+  );
 }

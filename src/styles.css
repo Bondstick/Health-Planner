@@ -868,3 +868,5 @@ button.hr-card:hover { border-color: #c9d8ec; background: #fbfcfe; }
 .report-card .hr label.hr-item, .report-card .hr label.meds-latest { flex-direction: row; margin: 0; text-align: left; }
 .report-card .hr label.meds-latest { margin: 6px 0 4px; }
 .report-card .hr label.hr-clinic { margin-bottom: 0; }
+/* Test hospitals: an amber tag so made-up records are never mistaken for real ones. */
+.test-tag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .04em; color: #8a5a00; background: #fff1cc; border: 1px solid #f2d27a; padding: 1px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 2px; }

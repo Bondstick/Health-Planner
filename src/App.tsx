@@ -53,9 +53,10 @@ import { NavIcon, type NavIconName } from "./NavIcon";
 import { Chart } from "./Chart";
 import { scrubText } from "./lib/scrub";
 import { ImportReview } from "./ImportReview";
-import { EpicImport, readConnectedAt } from "./EpicImport";
+import { EpicImport, connectedAtFor } from "./EpicImport";
+import { useProductionAccess } from "./lib/flags";
 import { MarkerExplain } from "./MarkerExplain";
-import { hasEpicReturn } from "./lib/epic";
+import { hasEpicReturn, pendingServer } from "./lib/epic";
 import { toImportRows, type ImportRow, type RawRow } from "./lib/importRows";
 import { Logo } from "./Logo";
 import { CoachButton } from "./Coach";
@@ -943,10 +944,11 @@ function ReportImport({ existing, onSave, onShowResults, personName }: { existin
   );
 }
 
-type DataSheet = "mychart" | "pdf" | "text" | "hand" | "vitals" | "meds" | "habits" | "phone";
+type DataSheet = "mychart" | "hospital" | "pdf" | "text" | "hand" | "vitals" | "meds" | "habits" | "phone";
 
 const SHEET_TITLES: Record<DataSheet, string> = {
-  mychart: "Connect hospital",
+  mychart: "Connect hospital · Testing",
+  hospital: "Connect hospital · Production",
   pdf: "Import a lab report PDF",
   text: "Paste report text",
   hand: "Enter results by hand",
@@ -988,7 +990,10 @@ function AddResults({
   onDeleteClinic: (clinicNames: string[]) => void;
 }) {
   // Coming back from MyChart, or Home's "Import a PDF", opens that sheet straight away.
-  const [open, setOpen] = useState<DataSheet | null>(() => (hasEpicReturn() ? "mychart" : pickPdf ? "pdf" : null));
+  const [open, setOpen] = useState<DataSheet | null>(() =>
+    hasEpicReturn() ? (pendingServer()?.test === false ? "hospital" : "mychart") : pickPdf ? "pdf" : null,
+  );
+  const production = useProductionAccess(uid);
   const save = (rows: Result[]) => {
     setOpen(null);
     onSave(rows);
@@ -1000,7 +1005,8 @@ function AddResults({
     onShowResults();
   };
 
-  const connectedAt = readConnectedAt(uid);
+  const testConnected = connectedAtFor(uid, "test");
+  const realConnected = connectedAtFor(uid, "production");
   const meds = medications.meds;
   const lastHabit = latestSnapshot(habits.snapshots);
   const vitalBits = [
@@ -1011,7 +1017,11 @@ function AddResults({
   ].filter(Boolean) as string[];
 
   const addRows: DataRowProps[] = [
-    { id: "mychart", icon: "link", tone: "g", title: "Connect hospital", sub: "MyChart or MU Health Care", status: connectedAt ? "Connected" : undefined },
+    { id: "mychart", icon: "link", tone: "g", title: "Connect hospital · Testing", tag: "TEST", sub: "MyChart and Oracle Health test hospitals", status: testConnected ? "Connected" : undefined },
+    // Real hospitals only for accounts on the server's list (or for everyone once it says "*").
+    ...(production || open === "hospital"
+      ? [{ id: "hospital" as const, icon: "link" as const, tone: "g", title: "Connect hospital · Production", sub: "MU Health Care", status: realConnected ? "Connected" : undefined }]
+      : []),
     { id: "pdf", icon: "pdf", tone: "", title: "Import a PDF", sub: "Clinic \"Result Trends\" or Labcorp" },
     { id: "text", icon: "text", tone: "p", title: "Paste report text", ai: true, sub: "For any other lab report" },
     { id: "hand", icon: "pen", tone: "", title: "Enter results by hand", sub: "Date, clinic and value" },
@@ -1040,7 +1050,10 @@ function AddResults({
       {open && (
         <DataSheetView title={SHEET_TITLES[open]} onClose={() => setOpen(null)}>
           {open === "mychart" && (
-            <EpicImport uid={uid} existing={existing} medications={medications} onSave={saveAndStay} onShowResults={showResults} onDeleteResults={onDeleteClinic} />
+            <EpicImport mode="test" uid={uid} existing={existing} medications={medications} onSave={saveAndStay} onShowResults={showResults} onDeleteResults={onDeleteClinic} />
+          )}
+          {open === "hospital" && (
+            <EpicImport mode="production" uid={uid} existing={existing} medications={medications} onSave={saveAndStay} onShowResults={showResults} onDeleteResults={onDeleteClinic} />
           )}
           {open === "pdf" && <PdfImport existing={existing} onSave={saveAndStay} onShowResults={showResults} personName={personName} autoPick={pickPdf} />}
           {open === "text" && <ReportImport existing={existing} onSave={saveAndStay} onShowResults={showResults} personName={personName} />}
@@ -1055,14 +1068,14 @@ function AddResults({
   );
 }
 
-type DataRowProps = { id: DataSheet; icon: DataIconName; tone: string; title: string; sub: string; ai?: boolean; status?: string };
+type DataRowProps = { id: DataSheet; icon: DataIconName; tone: string; title: string; sub: string; ai?: boolean; tag?: string; status?: string };
 
-function DataRow({ icon, tone, title, sub, ai, status, picked, onOpen }: DataRowProps & { picked?: boolean; onOpen: () => void }) {
+function DataRow({ icon, tone, title, sub, ai, tag, status, picked, onOpen }: DataRowProps & { picked?: boolean; onOpen: () => void }) {
   return (
     <button className={`data-row${picked ? " picked" : ""}`} aria-current={picked || undefined} onClick={onOpen}>
       <span className={`data-ico ${tone}`}><DataIcon name={icon} /></span>
       <span className="data-text">
-        <b>{title}{ai && <span className="data-ai">AI</span>}</b>
+        <b>{title}{ai && <span className="data-ai">AI</span>}{tag && <span className="test-tag">{tag}</span>}</b>
         <span>{sub}</span>
       </span>
       {status ? <span className="data-status">{status}</span> : <span className="data-chev" aria-hidden="true">›</span>}
