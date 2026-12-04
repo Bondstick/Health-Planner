@@ -118,6 +118,7 @@ export function AuthScreen() {
         <img src="/logo-wordmark-white.svg" alt="nofr" className="auth-logo" />
         <h1 className="auth-headline">Your labs.<br /><em>No for real.</em></h1>
         <p className="auth-tagline">Every clinic, one timeline. See five years of your numbers and know what to ask your doctor.</p>
+        <p className="auth-works"><span aria-hidden="true" />Works with MyChart and Oracle Health</p>
         {mode === "login" && <TrendPreview />}
         <Showcase />
       </div>
@@ -161,7 +162,6 @@ export function AuthScreen() {
         <p className="auth-fine">We keep your results, never your PDFs.<br />Not medical advice. Check results with your doctor.</p>
       </main>
       <div className="auth-desk-notes" aria-hidden="true">
-        <span>🏥 MyChart (Epic) and Oracle Health hospitals</span>
         <span>🔒 Names and birth dates never go to AI</span>
       </div>
       <ul className="auth-chips" aria-label="What nofr does">
